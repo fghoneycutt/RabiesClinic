@@ -4,12 +4,10 @@ import { useNavigate, useParams } from 'react-router-dom';
 
 import {
   Alert,
-  Badge,
   Button,
   Card,
   Col,
   Container,
-  Form,
   Row,
   Spinner,
 } from 'react-bootstrap';

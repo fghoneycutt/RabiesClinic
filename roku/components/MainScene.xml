@@ -1,0 +1,108 @@
+<component name="MainScene" extends="Scene">
+
+    <script type="text/brightscript" uri="pkg:/source/MainScene.brs" />
+
+    <children>
+
+        <!-- Background -->
+        <Rectangle
+            id="background"
+            color="0x151515"
+            width="1920"
+            height="1080" />
+
+        <!-- Header -->
+        <Label
+            id="header"
+            text="Meet Our Adoptable Pets!"
+            translation="[0, 55]"
+            width="1920"
+            height="80"
+            horizAlign="center"
+            font="font:LargeBoldSystemFont"
+            color="0xFFFFFF" />
+
+        <!-- Currently displayed animal photo -->
+        <Poster
+            id="animalImage"
+            translation="[140, 190]"
+            width="450"
+            height="450"
+            visible="true" />
+
+        <!-- Preloaded next animal photo -->
+        <Poster
+            id="animalImageNext"
+            translation="[140, 190]"
+            width="450"
+            height="450"
+            visible="false" />
+
+        <!-- Currently displayed custom slide -->
+        <Poster
+            id="customSlideImage"
+            translation="[0, 0]"
+            width="1920"
+            height="1080"
+            loadDisplayMode="scaleToFit"
+            visible="false" />
+
+        <!-- Preloaded next custom slide -->
+        <Poster
+            id="customSlideImageNext"
+            translation="[0, 0]"
+            width="1920"
+            height="1080"
+            loadDisplayMode="scaleToFit"
+            visible="false" />
+
+        <!-- Animal name -->
+        <Label
+            id="animalName"
+            translation="[650, 190]"
+            width="550"
+            height="90"
+            font="font:LargeBoldSystemFont"
+            color="0xFFFFFF"
+            wrap="true" />
+
+        <!-- Animal information -->
+        <Label
+            id="animalDetails"
+            translation="[650, 285]"
+            width="550"
+            height="600"
+            font="font:MediumSystemFont"
+            color="0xDDDDDD"
+            wrap="true" />
+
+        <!-- Slideshow timer -->
+        <Timer
+            id="slideTimer"
+            duration="15"
+            repeat="true" />
+
+        <!-- Shelterluv refresh timer: 15 minutes -->
+        <Timer
+            id="refreshTimer"
+            duration="900"
+            repeat="true" />
+
+        <!-- Continuous background audio -->
+        <Audio
+            id="backgroundAudio" />
+
+        <!-- Diagnostic status -->
+        <Label
+            id="statusLabel"
+            text="Starting slideshow..."
+            translation="[30, 1015]"
+            width="1860"
+            height="40"
+            font="font:SmallSystemFont"
+            color="0xFFFF00"
+            wrap="false" />
+
+    </children>
+
+</component>

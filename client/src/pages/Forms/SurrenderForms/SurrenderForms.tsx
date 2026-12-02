@@ -382,32 +382,6 @@ function SurrenderForms() {
     return normalized;
   };
 
-  const formatStatus = (status?: string) => {
-    const normalized = normalizeStatus(status);
-
-    const variants: Record<string, string> = {
-      submitted: 'primary',
-      under_review: 'warning',
-      approved: 'success',
-      denied: 'danger',
-      withdrawn: 'secondary',
-    };
-
-    const labels: Record<string, string> = {
-      submitted: 'Submitted',
-      under_review: 'Under Review',
-      approved: 'Approved',
-      denied: 'Denied',
-      withdrawn: 'Withdrawn',
-    };
-
-    return (
-      <Badge bg={variants[normalized] || 'secondary'}>
-        {labels[normalized] || normalized.replace(/_/g, ' ')}
-      </Badge>
-    );
-  };
-
   // Sort submissions oldest first.
   const sortedSubmissions = useMemo(() => {
     return [...submissions].sort((a, b) => {

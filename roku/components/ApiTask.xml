@@ -1,0 +1,230 @@
+
+<component name="ApiTask" extends="Task">
+
+    <interface>
+        <field id="animals" type="array" />
+        <field id="slides" type="array" />
+        <field id="status" type="string" />
+    </interface>
+
+    <script type="text/brightscript">
+        <![CDATA[
+
+        sub init()
+            m.top.functionName = "loadData"
+        end sub
+
+
+        sub loadData()
+
+            ' ==========================================
+            ' LOAD SHELTERLUV ANIMALS
+            ' ==========================================
+
+            m.top.status = "Connecting to Shelterluv..."
+
+            animalUrl = "https://new.shelterluv.com/api/v3/available-animals/8769?saved_query=18197&embedded=1&iframeId=shelterluv_wrap_1791490672&columns=1"
+
+            animalTransfer = CreateObject("roUrlTransfer")
+            animalTransfer.SetCertificatesFile("common:/certs/ca-bundle.crt")
+            animalTransfer.InitClientCertificates()
+            animalTransfer.SetUrl(animalUrl)
+
+            animalResponse = animalTransfer.GetToString()
+
+            if animalResponse = invalid or animalResponse = ""
+
+                print "ERROR: No response from Shelterluv"
+                m.top.status = "ERROR: No response from Shelterluv"
+
+            else
+
+                animalData = ParseJson(animalResponse)
+
+                if animalData <> invalid and animalData.animals <> invalid
+
+                    m.top.animals = animalData.animals
+
+                    animalCount = animalData.animals.Count()
+
+                    print "Loaded "; animalCount; " Shelterluv animals"
+
+                    m.top.status = "Shelterluv loaded: " + animalCount.ToStr() + " animals. Connecting to ShelterHelper..."
+
+                else
+
+                    print "ERROR: Could not parse Shelterluv JSON"
+                    m.top.status = "ERROR: Could not parse Shelterluv data"
+
+                end if
+
+            end if
+
+
+            ' ==========================================
+            ' LOAD CUSTOM SHELTERHELPER SLIDES
+            ' ==========================================
+
+            slideUrl = "https://rabiesclinic.onrender.com/api/slides/display"
+
+            slideTransfer = CreateObject("roUrlTransfer")
+            slideTransfer.SetCertificatesFile("common:/certs/ca-bundle.crt")
+            slideTransfer.InitClientCertificates()
+            slideTransfer.SetUrl(slideUrl)
+
+            slideResponse = slideTransfer.GetToString()
+
+            if slideResponse = invalid or slideResponse = ""
+
+                print "ERROR: No response from ShelterHelper slides API"
+                m.top.status = "ERROR: No response from ShelterHelper API"
+
+            else
+
+                slideData = ParseJson(slideResponse)
+
+                if slideData = invalid
+
+                    print "ERROR: Could not parse ShelterHelper JSON"
+                    m.top.status = "ERROR: Could not parse ShelterHelper response"
+
+                else if slideData.slides = invalid
+
+                    print "ERROR: Response does not contain slides array"
+                    m.top.status = "ERROR: ShelterHelper response missing slides array"
+
+                else
+
+                    slides = slideData.slides
+
+                    print "Checking custom slide image cache..."
+
+                    cacheSlideImages(slides)
+
+                    m.top.slides = slides
+
+                    slideCount = slides.Count()
+
+                    print "Loaded "; slideCount; " ShelterHelper slides"
+
+                    m.top.status = "ShelterHelper loaded: " + slideCount.ToStr() + " slides"
+
+                end if
+
+            end if
+
+        end sub
+
+
+        ' ==========================================
+        ' CACHE CUSTOM SLIDE IMAGES
+        ' ==========================================
+
+        sub cacheSlideImages(slides as Object)
+
+            fileSystem = CreateObject("roFileSystem")
+
+            if fileSystem = invalid
+                print "ERROR: Could not access Roku filesystem"
+
+                for each slide in slides
+                    if slide <> invalid
+                        slide.local_image_url = slide.image_url
+                    end if
+                end for
+
+                return
+            end if
+
+            for each slide in slides
+
+                if slide = invalid
+                    continue for
+                end if
+
+                if slide.image_path = invalid or slide.image_path = "" or slide.image_url = invalid or slide.image_url = ""
+
+                    slide.local_image_url = slide.image_url
+                    continue for
+
+                end if
+
+                ' image_path is generated as a unique UUID filename
+                ' by the ShelterHelper backend.
+                cacheFileName = "lobby_slide_" + slide.image_path
+
+                cachePath = "cachefs:/" + cacheFileName
+
+                ' Check whether Roku already has this image cached.
+                matches = fileSystem.Match("cachefs:/", cacheFileName)
+
+                if matches <> invalid and matches.Count() > 0
+
+                    print "CACHE HIT: "; slide.title
+
+                    slide.local_image_url = cachePath
+
+                else
+
+                    print "CACHE MISS: "; slide.title
+                    print "Downloading: "; slide.image_url
+
+                    tempPath = cachePath + ".download"
+
+                    ' Remove an incomplete download from a previous attempt.
+                    tempMatches = fileSystem.Match("cachefs:/", cacheFileName + ".download")
+
+                    if tempMatches <> invalid and tempMatches.Count() > 0
+                        fileSystem.Delete(tempPath)
+                    end if
+
+                    imageTransfer = CreateObject("roUrlTransfer")
+                    imageTransfer.SetCertificatesFile("common:/certs/ca-bundle.crt")
+                    imageTransfer.InitClientCertificates()
+                    imageTransfer.SetUrl(slide.image_url)
+
+                    httpCode = imageTransfer.GetToFile(tempPath)
+
+                    if httpCode = 200
+
+                        ' Only make the image available after a successful download.
+                        if fileSystem.Rename(tempPath, cachePath)
+
+                            print "CACHED: "; slide.title
+
+                            slide.local_image_url = cachePath
+
+                        else
+
+                            print "ERROR: Could not save cached image: "; slide.title
+
+                            fileSystem.Delete(tempPath)
+
+                            ' Fall back to the original remote image URL.
+                            slide.local_image_url = slide.image_url
+
+                        end if
+
+                    else
+
+                        print "ERROR: Image download failed. HTTP: "; httpCode
+                        print "Slide: "; slide.title
+
+                        fileSystem.Delete(tempPath)
+
+                        ' Preserve slideshow functionality if caching fails.
+                        slide.local_image_url = slide.image_url
+
+                    end if
+
+                end if
+
+            end for
+
+        end sub
+
+        ]]>
+
+    </script>
+
+</component>

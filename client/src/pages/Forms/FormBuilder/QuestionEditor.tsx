@@ -24,10 +24,8 @@ import {
 import ConditionEditor from './ConditionEditor';
 
 import {
-  animalInformationFields,
   isChoiceType,
   isSpecialBlock,
-  ownerInformationFields,
   questionTypes,
 } from './formBuilder.constants';
 
@@ -91,7 +89,6 @@ interface QuestionEditorProps {
 
 export default function QuestionEditor({
   question,
-  sectionId,
   sectionIndex,
   questionIndex,
   questionCount,
