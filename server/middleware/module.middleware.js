@@ -314,14 +314,21 @@ function requirePublicFormModuleFromSlug(req, res, next) {
       const result = await db.query(
         `
         SELECT
-          id,
-          organization_id,
-          form_type
-        FROM forms
-        WHERE slug = $1
+          f.id,
+          f.organization_id,
+          f.form_type
+        FROM forms f
+        JOIN organizations o
+          ON o.id = f.organization_id
+        WHERE
+          o.slug = $1
+          AND f.slug = $2
         LIMIT 1
         `,
-        [req.params.slug]
+        [
+          req.params.organizationSlug,
+          req.params.slug
+        ]
       );
 
       if (result.rows.length === 0) {

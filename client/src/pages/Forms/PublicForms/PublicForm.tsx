@@ -350,7 +350,10 @@ const validateAnimal = (
 };
 
 export default function PublicForm({ variant }: PublicFormProps) {
-  const { slug } = useParams<{ slug: string }>();
+  const { organizationSlug, slug } = useParams<{
+    organizationSlug: string;
+    slug: string;
+  }>();
 
   const isRescue = variant === 'rescue';
 
@@ -403,14 +406,22 @@ export default function PublicForm({ variant }: PublicFormProps) {
       setValidationErrors([]);
       setSubmitted(false);
 
-      if (!slug) {
+      if (!organizationSlug || !slug) {
         setLoadError('A form link was not provided.');
         setLoading(false);
         return;
       }
 
       try {
-        const response = await api.get(`/forms/public/${slug}`);
+        console.log('Public form request:', {
+          organizationSlug,
+          slug,
+          baseURL: api.defaults.baseURL,
+          requestURL: `${api.defaults.baseURL}/forms/public/${organizationSlug}/${slug}`
+        });
+        const response = await api.get(
+          `/forms/public/${encodeURIComponent(organizationSlug)}/${encodeURIComponent(slug)}`
+        );
 
         if (cancelled) return;
 
@@ -438,7 +449,7 @@ export default function PublicForm({ variant }: PublicFormProps) {
     return () => {
       cancelled = true;
     };
-  }, [slug, variant, isRescue]);
+  }, [organizationSlug, slug, variant, isRescue]);
 
   const sections = form?.definition?.sections || [];
 
@@ -1142,7 +1153,7 @@ export default function PublicForm({ variant }: PublicFormProps) {
   };
 
   const handleSubmit = async () => {
-    if (!form || !slug || submitting) return;
+    if (!form || !organizationSlug || !slug || submitting) return;
 
     setSubmitError('');
     setValidationErrors([]);
@@ -1287,12 +1298,12 @@ export default function PublicForm({ variant }: PublicFormProps) {
         });
 
         await api.post(
-          `/forms/public/${slug}/submit`,
+          `/forms/public/${encodeURIComponent(organizationSlug)}/${encodeURIComponent(slug)}/submit`,
           formData
         );
       } else {
         await api.post(
-          `/forms/public/${slug}/submit`,
+          `/forms/public/${encodeURIComponent(organizationSlug)}/${encodeURIComponent(slug)}/submit`,
           payload
         );
       }

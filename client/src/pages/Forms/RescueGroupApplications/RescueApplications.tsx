@@ -29,6 +29,7 @@ interface RescueForm {
   id: number;
   name: string;
   slug: string;
+  organization_slug?: string;
   description?: string;
   form_type?: string;
   created_at?: string;
@@ -164,10 +165,16 @@ function RescueApplications() {
   };
 
   const handleCopyPublicLink = async () => {
+    if (!form?.organization_slug) {
+      setError('Unable to determine your organization’s public form URL.');
+      return;
+    }
+
     try {
-      await navigator.clipboard.writeText(
-        'https://shelterhelper.vercel.app/rescue/rescue-group-application'
-      );
+      const publicUrl =
+        `${window.location.origin}/rescue/${form.organization_slug}/${form.slug}`;
+
+      await navigator.clipboard.writeText(publicUrl);
 
       setLinkCopied(true);
 

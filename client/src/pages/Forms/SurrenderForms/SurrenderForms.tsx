@@ -1,4 +1,3 @@
-
 import { useEffect, useMemo, useState } from 'react';
 import {
   Row,
@@ -11,15 +10,24 @@ import {
   Badge,
   Tabs,
   Tab,
+  Modal,
 } from 'react-bootstrap';
 import { Link, useNavigate } from 'react-router-dom';
 
 import { api } from '../../../api/api';
 
+import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
+import {
+  faCopy,
+  faCheck,
+  faTrash,
+} from '@fortawesome/free-solid-svg-icons';
+
 interface SurrenderForm {
   id: number;
   name: string;
   slug: string;
+  organization_slug?: string;
   description?: string;
   form_type?: string;
   created_at?: string;
@@ -35,6 +43,7 @@ interface Submission {
   status?: string;
   created_at?: string;
   submitted_at?: string;
+  responses?: Record<string, any>;
 }
 
 const submissionStatuses = [
@@ -56,7 +65,14 @@ function SurrenderForms() {
   const [creating, setCreating] = useState(false);
   const [activeStatus, setActiveStatus] = useState('submitted');
 
-  document.title = 'Surrender Forms';
+  const [linkCopied, setLinkCopied] = useState(false);
+
+  const [submissionToDelete, setSubmissionToDelete] =
+    useState<Submission | null>(null);
+
+  const [deletingSubmission, setDeletingSubmission] = useState(false);
+
+  document.title = 'Animal Surrender';
 
   useEffect(() => {
     fetchData();
@@ -148,9 +164,62 @@ function SurrenderForms() {
     }
   };
 
+  const handleCopyPublicLink = async () => {
+    if (!form?.organization_slug) {
+      setError('Unable to determine your organization’s public form URL.');
+      return;
+    }
+
+    try {
+      const publicUrl =
+        `${window.location.origin}/surrender/${form.organization_slug}/${form.slug}`;
+
+      await navigator.clipboard.writeText(publicUrl);
+
+      setLinkCopied(true);
+
+      setTimeout(() => {
+        setLinkCopied(false);
+      }, 1500);
+    } catch (err) {
+      console.error('Unable to copy public link:', err);
+      setError('Unable to copy the public link.');
+    }
+  };
+
   const handleEditForm = () => {
     if (form) {
       navigate(`/forms/${form.id}/edit`);
+    }
+  };
+
+  const handleDeleteSubmission = async () => {
+    if (!submissionToDelete || deletingSubmission) return;
+
+    try {
+      setDeletingSubmission(true);
+      setError('');
+
+      await api.delete(
+        `/forms/submissions/${submissionToDelete.id}`
+      );
+
+      setSubmissions(prev =>
+        prev.filter(
+          submission => submission.id !== submissionToDelete.id
+        )
+      );
+
+      setSubmissionToDelete(null);
+    } catch (err: any) {
+      console.error('Failed to delete surrender submission:', err);
+
+      setError(
+        err.response?.data?.message ||
+        'Unable to delete this surrender application. Please try again.'
+      );
+    } finally {
+      setDeletingSubmission(false);
     }
   };
 
@@ -159,7 +228,7 @@ function SurrenderForms() {
 
     const parsedDate = new Date(date);
 
-    if (Number.isNaN(parsedDate.getTime())) return '—';
+    if (Number.isNaN(parsedDate.getTime())) return date;
 
     return parsedDate.toLocaleString(undefined, {
       year: 'numeric',
@@ -173,6 +242,7 @@ function SurrenderForms() {
   const normalizeStatus = (status?: string) => {
     const normalized = (status || 'submitted').toLowerCase();
 
+    // Support older status values if any already exist.
     if (normalized === 'rejected') return 'denied';
     if (normalized === 'completed') return 'approved';
 
@@ -225,9 +295,10 @@ function SurrenderForms() {
 
   const getSubmissionsByStatus = (status: string) => {
     return sortedSubmissions.filter(
-      (submission) => normalizeStatus(submission.status) === status
+      submission => normalizeStatus(submission.status) === status
     );
   };
+
   return (
     <>
       <Row className="align-items-center mb-4">
@@ -272,20 +343,24 @@ function SurrenderForms() {
 
                     <div className="small text-muted">
                       <div>
-                        <strong>Submissions:</strong>{' '}
-                        {submissions.length}
+                        <strong>Copy Application Link:</strong>
                       </div>
 
-                      <div className="mt-1">
-                        <strong>Public URL:</strong>{' '}
-                        <a
-                          href={`/surrender/${form.slug}`}
-                          target="_blank"
-                          rel="noopener noreferrer"
+                      <span>
+                        <Button
+                          variant="outline-secondary"
+                          size="sm"
+                          onClick={handleCopyPublicLink}
+                          title={linkCopied ? 'Copied!' : 'Copy public link'}
+                          aria-label={
+                            linkCopied ? 'Link copied' : 'Copy public link'
+                          }
                         >
-                          /surrender/{form.slug}
-                        </a>
-                      </div>
+                          <FontAwesomeIcon
+                            icon={linkCopied ? faCheck : faCopy}
+                          />
+                        </Button>
+                      </span>
                     </div>
                   </Col>
 
@@ -340,109 +415,204 @@ function SurrenderForms() {
           </div>
 
           <Card className="shadow-sm">
-            <Card.Body>
-              <Tabs
-                activeKey={activeStatus}
-                onSelect={(key) => {
-                  if (key) setActiveStatus(key);
-                }}
-                className="mb-3"
-              >
-                {submissionStatuses.map((status) => {
-                  const statusSubmissions = getSubmissionsByStatus(
-                    status.value
-                  );
+            {submissions.length === 0 ? (
+              <Card.Body className="text-center py-5">
+                <h5>No Submissions Yet</h5>
+                <p className="text-muted mb-0">
+                  Submitted surrender applications will appear here.
+                </p>
+              </Card.Body>
+            ) : (
+              <Card.Body>
+                <Tabs
+                  activeKey={activeStatus}
+                  onSelect={key => {
+                    if (key) setActiveStatus(key);
+                  }}
+                  className="mb-3"
+                >
+                  {submissionStatuses.map(status => {
+                    const statusSubmissions = getSubmissionsByStatus(
+                      status.value
+                    );
 
-                  return (
-                    <Tab
-                      key={status.value}
-                      eventKey={status.value}
-                      title={
-                        <span>
-                          {status.label}{' '}
-                          <Badge bg="secondary">
-                            {statusSubmissions.length}
-                          </Badge>
-                        </span>
-                      }
-                    >
-                      {statusSubmissions.length === 0 ? (
-                        <div className="text-center py-5">
-                          <h5>No {status.label} Submissions</h5>
-                          <p className="text-muted mb-0">
-                            Surrender applications with this status will
-                            appear here.
-                          </p>
-                        </div>
-                      ) : (
-                        <Table
-                          responsive
-                          hover
-                          className="mb-0 align-middle"
-                        >
-                          <thead className="table-light">
-                            <tr>
-                              <th>Submission</th>
-                              <th>Date Submitted</th>
-                              <th>Animal</th>
-                              <th>Surrender Type</th>
-                              <th>Status</th>
-                              <th className="text-end">Action</th>
-                            </tr>
-                          </thead>
-
-                          <tbody>
-                            {statusSubmissions.map((submission) => (
-                              <tr key={submission.id}>
-                                <td>
-                                  <strong>#{submission.id}</strong>
-                                </td>
-
-                                <td>
-                                  {formatDate(
-                                    submission.submitted_at ||
-                                    submission.created_at
-                                  )}
-                                </td>
-
-                                <td>
-                                  {submission.species
-                                    ? submission.species.charAt(0).toUpperCase() +
-                                      submission.species.slice(1)
-                                    : '—'}
-                                </td>
-
-                                <td>
-                                  {submission.surrender_type || '—'}
-                                </td>
-
-                                <td>
-                                  {formatStatus(submission.status)}
-                                </td>
-
-                                <td className="text-end">
-                                  <Button
-                                    as={Link as any}
-                                    to={`/surrender-submissions/${submission.id}`}
-                                    variant="outline-primary"
-                                    size="sm"
-                                  >
-                                    Review
-                                  </Button>
-                                </td>
+                    return (
+                      <Tab
+                        key={status.value}
+                        eventKey={status.value}
+                        title={
+                          <span>
+                            {status.label}{' '}
+                            <Badge
+                              bg={
+                                activeStatus === status.value
+                                  ? 'primary'
+                                  : 'secondary'
+                              }
+                            >
+                              {statusSubmissions.length}
+                            </Badge>
+                          </span>
+                        }
+                      >
+                        {statusSubmissions.length === 0 ? (
+                          <div className="text-center py-5">
+                            <h5>No {status.label} Submissions</h5>
+                            <p className="text-muted mb-0">
+                              Surrender applications with this status will
+                              appear here.
+                            </p>
+                          </div>
+                        ) : (
+                          <Table
+                            responsive
+                            hover
+                            className="mb-0 align-middle"
+                          >
+                            <thead className="table-light">
+                              <tr>
+                                <th>Submission</th>
+                                <th>Date Submitted</th>
+                                <th>Animal</th>
+                                <th>Surrender Type</th>
+                                <th>Status</th>
+                                <th className="text-end">Action</th>
                               </tr>
-                            ))}
-                          </tbody>
-                        </Table>
-                      )}
-                    </Tab>
-                  );
-                })}
-              </Tabs>
-            </Card.Body>
+                            </thead>
+
+                            <tbody>
+                              {statusSubmissions.map(submission => (
+                                <tr key={submission.id}>
+                                  <td>
+                                    <strong>#{submission.id}</strong>
+                                  </td>
+
+                                  <td>
+                                    {formatDate(
+                                      submission.submitted_at ||
+                                      submission.created_at
+                                    )}
+                                  </td>
+
+                                  <td>
+                                    {submission.species
+                                      ? submission.species.charAt(0).toUpperCase() +
+                                        submission.species.slice(1)
+                                      : '—'}
+                                  </td>
+
+                                  <td>
+                                    {submission.surrender_type || '—'}
+                                  </td>
+
+                                  <td>
+                                    {formatStatus(submission.status)}
+                                  </td>
+
+                                  <td className="text-end">
+                                    <div className="d-flex flex-column align-items-end gap-2">
+                                      <Button
+                                        as={Link as any}
+                                        to={`/surrender-submissions/${submission.id}`}
+                                        variant="outline-primary"
+                                        size="sm"
+                                      >
+                                        Review
+                                      </Button>
+
+                                      <Button
+                                        variant="outline-danger"
+                                        size="sm"
+                                        onClick={() =>
+                                          setSubmissionToDelete(submission)
+                                        }
+                                      >
+                                        <FontAwesomeIcon
+                                          icon={faTrash}
+                                          className="me-2"
+                                        />
+                                        Delete
+                                      </Button>
+                                    </div>
+                                  </td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </Table>
+                        )}
+                      </Tab>
+                    );
+                  })}
+                </Tabs>
+              </Card.Body>
+            )}
           </Card>
         </>
       )}
+
+      <Modal
+        show={!!submissionToDelete}
+        onHide={() => {
+          if (!deletingSubmission) {
+            setSubmissionToDelete(null);
+          }
+        }}
+        centered
+        size="sm"
+      >
+        <Modal.Header closeButton={!deletingSubmission}>
+          <Modal.Title>Delete Surrender Application?</Modal.Title>
+        </Modal.Header>
+
+        <Modal.Body>
+          Are you sure you want to delete this surrender application?
+
+          <p className="text-danger mb-0 mt-2">
+            All data from this application will be permanently lost.
+          </p>
+
+          {submissionToDelete && (
+            <div className="fw-semibold mt-3">
+              Submission #{submissionToDelete.id}
+            </div>
+          )}
+        </Modal.Body>
+
+        <Modal.Footer>
+          <Button
+            variant="outline-secondary"
+            onClick={() => setSubmissionToDelete(null)}
+            disabled={deletingSubmission}
+          >
+            Cancel
+          </Button>
+
+          <Button
+            variant="danger"
+            onClick={handleDeleteSubmission}
+            disabled={deletingSubmission}
+          >
+            {deletingSubmission ? (
+              <>
+                <Spinner
+                  animation="border"
+                  size="sm"
+                  className="me-2"
+                />
+                Deleting...
+              </>
+            ) : (
+              <>
+                <FontAwesomeIcon
+                  icon={faTrash}
+                  className="me-2"
+                />
+                Delete Application
+              </>
+            )}
+          </Button>
+        </Modal.Footer>
+      </Modal>
     </>
   );
 }

@@ -53,7 +53,6 @@ import CatTrapRentalSettings from './pages/CatTrapRental/CatTrapRentalSettings';
 import SigningSessions from './pages/SigningPages/SigningSessions';
 import SigningStation from './pages/SigningPages/SigningStation';
 
-
 import ShelterOperationsHome from './pages/ShelterOperations/ShelterOperationsHome';
 
 // -----------------------------------
@@ -100,13 +99,14 @@ function AppLayout() {
             element={<PublicRegistrationPage />}
           />
 
+          {/* Organization-specific public forms */}
           <Route
-            path="/surrender/:slug"
+            path="/surrender/:organizationSlug/:slug"
             element={<PublicSurrenderForm />}
           />
 
           <Route
-            path="/rescue/:slug"
+            path="/rescue/:organizationSlug/:slug"
             element={<PublicRescueApplication />}
           />
 
@@ -201,7 +201,7 @@ function AppLayout() {
               element={<LobbySlides />}
             />
 
-            {/* Shelter Management System*/}
+            {/* Shelter Management System */}
             <Route
               path="/shelter-operations"
               element={<ShelterOperationsHome />}

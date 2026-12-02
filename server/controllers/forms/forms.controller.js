@@ -137,6 +137,7 @@ exports.getForms = async (req, res) => {
     let query = `
       SELECT
         f.*,
+        o.slug AS organization_slug,
         (
           SELECT COUNT(*)
           FROM form_submissions fs
@@ -144,6 +145,8 @@ exports.getForms = async (req, res) => {
             AND fs.organization_id = f.organization_id
         ) AS submission_count
       FROM forms f
+      JOIN organizations o
+        ON o.id = f.organization_id
       WHERE f.organization_id = $1
     `;
 

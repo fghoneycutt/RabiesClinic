@@ -42,7 +42,7 @@ const availableModules: ModuleDefinition[] = [
   },
   {
     key: 'surrender_forms',
-    title: 'Surrender Forms',
+    title: 'Owner Surrender Applications',
     description: 'Create surrender forms and review submitted applications.',
     path: '/surrender-forms',
     button: 'Open Surrender Forms',

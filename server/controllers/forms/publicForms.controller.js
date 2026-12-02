@@ -18,14 +18,20 @@ const {
 } = require('../../services/forms/formFiles.service');
 
 // ==========================================
-// GET PUBLIC FORM BY SLUG
-// GET /api/forms/public/:slug
+// GET PUBLIC FORM
+// GET /api/forms/public/:organizationSlug/:slug
 // ==========================================
 
 exports.getPublicForm = async (req, res) => {
-  const { slug } = req.params;
-
   try {
+    const formAccess = req.formAccess;
+
+    if (!formAccess) {
+      return res.status(404).json({
+        message: 'Form not found.'
+      });
+    }
+
     const result = await pool.query(
       `SELECT
          id AS form_id,
@@ -34,9 +40,13 @@ exports.getPublicForm = async (req, res) => {
          description,
          definition
        FROM forms
-       WHERE slug = $1
+       WHERE id = $1
+         AND organization_id = $2
        LIMIT 1`,
-      [slug]
+      [
+        formAccess.id,
+        formAccess.organization_id
+      ]
     );
 
     if (result.rows.length === 0) {
@@ -77,19 +87,26 @@ exports.getPublicForm = async (req, res) => {
 
 // ==========================================
 // SUBMIT PUBLIC FORM
-// POST /api/forms/public/:slug/submit
+// POST /api/forms/public/:organizationSlug/:slug/submit
 //
 // Supports JSON and multipart/form-data.
-// Organization is determined by the public form's slug.
+// Organization is determined by the public form
+// resolved by the middleware.
 // ==========================================
 
 exports.submitForm = async (req, res) => {
-  const { slug } = req.params;
+  const formAccess = req.formAccess;
 
   let submissionId = null;
   const uploadedStoragePaths = [];
 
   try {
+    if (!formAccess) {
+      return res.status(404).json({
+        message: 'Form not found.'
+      });
+    }
+
     // --------------------------------------
     // PARSE RESPONSES
     // --------------------------------------
@@ -170,7 +187,7 @@ exports.submitForm = async (req, res) => {
       getUploadedFilesByQuestion(files);
 
     // --------------------------------------
-    // RETRIEVE FORM AND ORGANIZATION
+    // RETRIEVE EXACT FORM
     // --------------------------------------
 
     const formResult = await pool.query(
@@ -179,9 +196,13 @@ exports.submitForm = async (req, res) => {
          organization_id,
          definition
        FROM forms
-       WHERE slug = $1
+       WHERE id = $1
+         AND organization_id = $2
        LIMIT 1`,
-      [slug]
+      [
+        formAccess.id,
+        formAccess.organization_id
+      ]
     );
 
     if (formResult.rows.length === 0) {

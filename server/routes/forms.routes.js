@@ -215,15 +215,15 @@ router.delete(
 // ==========================================
 
 // Public endpoints remain unauthenticated.
-// Middleware verifies the form's organization and module.
+// Middleware verifies the organization, form, and module.
 router.get(
-  '/public/:slug',
+  '/public/:organizationSlug/:slug',
   requirePublicFormModuleFromSlug,
   formsController.getPublicForm
 );
 
 router.post(
-  '/public/:slug/submit',
+  '/public/:organizationSlug/:slug/submit',
   requirePublicFormModuleFromSlug,
   handleUpload,
   formsController.submitForm
