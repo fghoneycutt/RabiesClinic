@@ -241,10 +241,6 @@ function SignatureInput({
           </div>
 
           <div className="d-flex justify-content-between align-items-center mt-2">
-            <small className="text-muted">
-              Sign above using your mouse, finger, or stylus.
-            </small>
-
             <Button
               variant="outline-secondary"
               size="sm"

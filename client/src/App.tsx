@@ -33,7 +33,7 @@ import ClinicList from './pages/RabiesClinics/ClinicList';
 import OwnerProfilePage from './pages/RabiesClinics/OwnerProfilePage';
 
 import SurrenderForms from './pages/Forms/SurrenderForms/SurrenderForms';
-import FormBuilder from './pages/Forms/FormBuilder';
+import FormBuilder from './pages/Forms/FormBuilder/FormBuilder';
 import PublicSurrenderForm from './pages/Forms/PublicForms/PublicSurrenderForm';
 import FormSubmissionReview from './pages/Forms/FormSubmissionReview';
 

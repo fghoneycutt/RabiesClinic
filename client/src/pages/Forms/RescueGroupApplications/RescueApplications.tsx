@@ -13,6 +13,7 @@ import {
   Tab,
   Modal,
 } from 'react-bootstrap';
+
 import { Link, useNavigate } from 'react-router-dom';
 
 import { api } from '../../../api/api';
@@ -22,7 +23,7 @@ import {
   faCopy,
   faCheck,
   faMagnifyingGlass,
-  faTrash
+  faTrash,
 } from '@fortawesome/free-solid-svg-icons';
 
 interface RescueForm {
@@ -35,6 +36,16 @@ interface RescueForm {
   created_at?: string;
   updated_at?: string;
   submission_count?: number;
+  definition?: {
+    sections?: any[];
+    submissionMappings?: {
+      organization_name?: {
+        questionId: string;
+        field?: string;
+        answerMappings?: Record<string, string>;
+      };
+    };
+  };
 }
 
 interface Submission {
@@ -72,7 +83,9 @@ function RescueApplications() {
 
   const [deletingSubmission, setDeletingSubmission] = useState(false);
 
-  document.title = 'Rescue Group Applications';
+  useEffect(() => {
+    document.title = 'Rescue Group Applications';
+  }, []);
 
   useEffect(() => {
     fetchData();
@@ -204,9 +217,9 @@ function RescueApplications() {
         `/forms/submissions/${submissionToDelete.id}`
       );
 
-      setSubmissions(prev =>
+      setSubmissions((prev) =>
         prev.filter(
-          submission => submission.id !== submissionToDelete.id
+          (submission) => submission.id !== submissionToDelete.id
         )
       );
 
@@ -297,15 +310,69 @@ function RescueApplications() {
   // Group submissions by status.
   const getSubmissionsByStatus = (status: string) => {
     return sortedSubmissions.filter(
-      submission => normalizeStatus(submission.status) === status
+      (submission) => normalizeStatus(submission.status) === status
     );
   };
 
+  // --------------------------------------------------
+  // CONFIGURABLE SUBMISSION DATA
+  // --------------------------------------------------
+
   const getRescueGroupName = (submission: Submission) => {
-    return (
-      submission.responses?.['1793977460689-z0hmyg0'] ||
-      'Unnamed Rescue Group'
-    );
+    const mappedQuestionId =
+      form?.definition?.submissionMappings?.organization_name?.questionId;
+
+    // Read the answer using the question selected in Form Builder.
+    const mappedAnswer = mappedQuestionId
+      ? submission.responses?.[mappedQuestionId]
+      : undefined;
+
+    if (
+      typeof mappedAnswer === 'string' ||
+      typeof mappedAnswer === 'number'
+    ) {
+      const value = String(mappedAnswer).trim();
+
+      if (value) return value;
+    }
+
+    // Support response objects if the answer format changes.
+    if (
+      mappedAnswer &&
+      typeof mappedAnswer === 'object' &&
+      !Array.isArray(mappedAnswer)
+    ) {
+      const value =
+        mappedAnswer.value ??
+        mappedAnswer.answer ??
+        mappedAnswer.text ??
+        mappedAnswer.name;
+
+      if (
+        typeof value === 'string' ||
+        typeof value === 'number'
+      ) {
+        const normalized = String(value).trim();
+
+        if (normalized) return normalized;
+      }
+    }
+
+    // Backward compatibility for submissions created before
+    // configurable submission mappings were introduced.
+    const legacyAnswer =
+      submission.responses?.['1793977460689-z0hmyg0'];
+
+    if (
+      typeof legacyAnswer === 'string' ||
+      typeof legacyAnswer === 'number'
+    ) {
+      const value = String(legacyAnswer).trim();
+
+      if (value) return value;
+    }
+
+    return 'Unnamed Rescue Group';
   };
 
   return (
@@ -354,15 +421,20 @@ function RescueApplications() {
                       <div>
                         <strong>Copy Application Link:</strong>
                       </div>
+
                       <span>
                         <Button
                           variant="outline-secondary"
                           size="sm"
                           onClick={handleCopyPublicLink}
                           title={linkCopied ? 'Copied!' : 'Copy public link'}
-                          aria-label={linkCopied ? 'Link copied' : 'Copy public link'}
+                          aria-label={
+                            linkCopied ? 'Link copied' : 'Copy public link'
+                          }
                         >
-                          <FontAwesomeIcon icon={linkCopied ? faCheck : faCopy} />
+                          <FontAwesomeIcon
+                            icon={linkCopied ? faCheck : faCopy}
+                          />
                         </Button>
                       </span>
                     </div>
@@ -430,12 +502,12 @@ function RescueApplications() {
               <Card.Body>
                 <Tabs
                   activeKey={activeStatus}
-                  onSelect={key => {
+                  onSelect={(key) => {
                     if (key) setActiveStatus(key);
                   }}
                   className="mb-3"
                 >
-                  {submissionStatuses.map(status => {
+                  {submissionStatuses.map((status) => {
                     const statusSubmissions = getSubmissionsByStatus(
                       status.value
                     );
@@ -482,10 +554,12 @@ function RescueApplications() {
                             </thead>
 
                             <tbody>
-                              {statusSubmissions.map(submission => (
+                              {statusSubmissions.map((submission) => (
                                 <tr key={submission.id}>
                                   <td>
-                                    <strong>{getRescueGroupName(submission)}</strong>
+                                    <strong>
+                                      {getRescueGroupName(submission)}
+                                    </strong>
                                   </td>
 
                                   <td>
@@ -517,7 +591,9 @@ function RescueApplications() {
                                       <Button
                                         variant="outline-danger"
                                         size="sm"
-                                        onClick={() => setSubmissionToDelete(submission)}
+                                        onClick={() =>
+                                          setSubmissionToDelete(submission)
+                                        }
                                       >
                                         <FontAwesomeIcon
                                           icon={faTrash}
@@ -541,6 +617,7 @@ function RescueApplications() {
           </Card>
         </>
       )}
+
       <Modal
         show={!!submissionToDelete}
         onHide={() => {

@@ -1,3 +1,4 @@
+
 import { useEffect, useMemo, useState } from 'react';
 import {
   Row,
@@ -23,6 +24,30 @@ import {
   faTrash,
 } from '@fortawesome/free-solid-svg-icons';
 
+interface SubmissionMapping {
+  questionId: string;
+  field?: string;
+  answerMappings?: Record<string, string>;
+}
+
+interface FormDefinition {
+  sections?: {
+    questions?: {
+      id: string;
+      type: string;
+      label?: string;
+    }[];
+  }[];
+  submissionMappings?: {
+    owner_name?: SubmissionMapping;
+    owner_email?: SubmissionMapping;
+    owner_phone?: SubmissionMapping;
+    animal_name?: SubmissionMapping;
+    species?: SubmissionMapping;
+    surrender_type?: SubmissionMapping;
+  };
+}
+
 interface SurrenderForm {
   id: number;
   name: string;
@@ -33,6 +58,17 @@ interface SurrenderForm {
   created_at?: string;
   updated_at?: string;
   submission_count?: number;
+  definition?: FormDefinition;
+}
+
+interface FormSnapshot {
+  sections?: {
+    questions?: {
+      id: string;
+      type: string;
+      label?: string;
+    }[];
+  }[];
 }
 
 interface Submission {
@@ -43,7 +79,8 @@ interface Submission {
   status?: string;
   created_at?: string;
   submitted_at?: string;
-  responses?: Record<string, any>;
+  responses?: Record<string, any> | string;
+  form_snapshot?: FormSnapshot;
 }
 
 const submissionStatuses = [
@@ -116,6 +153,102 @@ function SurrenderForms() {
     } finally {
       setLoading(false);
     }
+  };
+
+  const getResponses = (
+    submission: Submission
+  ): Record<string, any> => {
+    if (!submission.responses) return {};
+
+    if (typeof submission.responses === 'string') {
+      try {
+        return JSON.parse(submission.responses);
+      } catch {
+        return {};
+      }
+    }
+
+    return submission.responses;
+  };
+
+  // Retrieve an answer using the question ID configured in FormBuilder.
+  const getMappedAnswer = (
+    submission: Submission,
+    mapping?: SubmissionMapping
+  ): any => {
+    if (!mapping?.questionId) return null;
+
+    const responses = getResponses(submission);
+
+    return responses[mapping.questionId] ?? null;
+  };
+
+  const getOwnerName = (submission: Submission) => {
+    const mapping = form?.definition?.submissionMappings?.owner_name;
+
+    const ownerInfo = getMappedAnswer(submission, mapping);
+
+    if (!ownerInfo || typeof ownerInfo !== 'object') {
+      return '—';
+    }
+
+    // Support the standard owner information answer structure.
+    const firstName =
+      typeof ownerInfo.first_name === 'string'
+        ? ownerInfo.first_name.trim()
+        : '';
+
+    const lastName =
+      typeof ownerInfo.last_name === 'string'
+        ? ownerInfo.last_name.trim()
+        : '';
+
+    const fullName =
+      typeof ownerInfo.full_name === 'string'
+        ? ownerInfo.full_name.trim()
+        : '';
+
+    return (
+      fullName ||
+      `${firstName} ${lastName}`.trim() ||
+      '—'
+    );
+  };
+
+  const getSpecies = (submission: Submission) => {
+    const mapping = form?.definition?.submissionMappings?.species;
+
+    const answer = getMappedAnswer(submission, mapping);
+
+    if (typeof answer === 'string' && answer.trim()) {
+      return answer.trim();
+    }
+
+    // Backward compatibility for submissions created before mapping
+    // configuration was introduced.
+    if (submission.species) {
+      return submission.species.charAt(0).toUpperCase() +
+        submission.species.slice(1);
+    }
+
+    return '—';
+  };
+
+  const getSurrenderType = (submission: Submission) => {
+    const mapping =
+      form?.definition?.submissionMappings?.surrender_type;
+
+    const answer = getMappedAnswer(submission, mapping);
+
+    if (typeof answer === 'string' && answer.trim()) {
+      const friendlyLabel = mapping?.answerMappings?.[answer];
+
+      return friendlyLabel || answer;
+    }
+
+    // Backward compatibility for submissions created before mapping
+    // configuration was introduced.
+    return submission.surrender_type || '—';
   };
 
   const handleCreateForm = async () => {
@@ -471,12 +604,11 @@ function SurrenderForms() {
                           >
                             <thead className="table-light">
                               <tr>
-                                <th>Submission</th>
+                                <th>Owner Name</th>
                                 <th>Date Submitted</th>
-                                <th>Animal</th>
+                                <th>Species</th>
                                 <th>Surrender Type</th>
-                                <th>Status</th>
-                                <th className="text-end">Action</th>
+                                <th className="text-end">Actions</th>
                               </tr>
                             </thead>
 
@@ -484,29 +616,21 @@ function SurrenderForms() {
                               {statusSubmissions.map(submission => (
                                 <tr key={submission.id}>
                                   <td>
-                                    <strong>#{submission.id}</strong>
+                                    <strong>{getOwnerName(submission)}</strong>
                                   </td>
 
                                   <td>
                                     {formatDate(
-                                      submission.submitted_at ||
-                                      submission.created_at
+                                      submission.submitted_at || submission.created_at
                                     )}
                                   </td>
 
                                   <td>
-                                    {submission.species
-                                      ? submission.species.charAt(0).toUpperCase() +
-                                        submission.species.slice(1)
-                                      : '—'}
+                                    {getSpecies(submission)}
                                   </td>
 
                                   <td>
-                                    {submission.surrender_type || '—'}
-                                  </td>
-
-                                  <td>
-                                    {formatStatus(submission.status)}
+                                    {getSurrenderType(submission)}
                                   </td>
 
                                   <td className="text-end">
@@ -517,15 +641,13 @@ function SurrenderForms() {
                                         variant="outline-primary"
                                         size="sm"
                                       >
-                                        Review
+                                        View
                                       </Button>
 
                                       <Button
                                         variant="outline-danger"
                                         size="sm"
-                                        onClick={() =>
-                                          setSubmissionToDelete(submission)
-                                        }
+                                        onClick={() => setSubmissionToDelete(submission)}
                                       >
                                         <FontAwesomeIcon
                                           icon={faTrash}

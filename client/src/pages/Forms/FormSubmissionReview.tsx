@@ -46,6 +46,11 @@ type Section = {
 type FormDefinition = {
   schemaVersion?: number;
   sections: Section[];
+  submissionMappings?: {
+    organization_name?: {
+      questionId: string;
+    };
+  };
 };
 
 type SubmissionFile = {
@@ -397,6 +402,41 @@ function AnswerValue({
   );
 }
 
+const getRescueGroupName = (submission: Submission): string => {
+  const questionId =
+    submission.form_definition?.submissionMappings
+      ?.organization_name?.questionId;
+
+  if (questionId) {
+    const answer = submission.responses?.[questionId];
+
+    if (typeof answer === 'string' || typeof answer === 'number') {
+      const name = String(answer).trim();
+      if (name) return name;
+    }
+
+    if (answer && typeof answer === 'object') {
+      const name =
+        answer.value ??
+        answer.answer ??
+        answer.text ??
+        answer.name;
+
+      if (name) return String(name).trim();
+    }
+  }
+
+  // Legacy fallback for older forms without a configured mapping.
+  const legacyAnswer =
+    submission.responses?.['1793977460689-z0hmyg0'];
+
+  if (typeof legacyAnswer === 'string') {
+    return legacyAnswer.trim() || 'Rescue Group';
+  }
+
+  return 'Rescue Group';
+};
+
 export default function FormSubmissionReview() {
   const { id } = useParams<{ id: string }>();
   const location = useLocation();
@@ -436,13 +476,9 @@ export default function FormSubmissionReview() {
 
   const submissionTitle = submission?.form_name || defaultTitle;
 
-  const rescueGroupName = isRescue
-    ? (
-        typeof submission?.responses?.['1793977460689-z0hmyg0'] === 'string'
-          ? submission.responses['1793977460689-z0hmyg0'].trim()
-          : ''
-      ) || 'Rescue Group'
-    : '';
+  const rescueGroupName = isRescue && submission
+  ? getRescueGroupName(submission)
+  : '';
 
   useEffect(() => {
     const loadSubmission = async () => {
