@@ -272,13 +272,14 @@ exports.getOwnerById = async (req, res) => {
 };
 
 
+
 // -----------------------------
 // SEARCH OWNERS + ANIMALS
 // -----------------------------
 exports.searchOwners = async (req, res) => {
   try {
     const organizationId = req.organizationId;
-    const { q, clinicId } = req.query;
+    const { q, clinicId, page, limit } = req.query;
 
     if (!organizationId) {
       return res.status(400).json({
@@ -297,33 +298,91 @@ exports.searchOwners = async (req, res) => {
         ? `%${q.trim()}%`
         : null;
 
-      const result = await pool.query(
+      const whereClause = `
+        WHERE organization_id = $1
+          AND (
+            $2::text IS NULL
+            OR first_name ILIKE $2
+            OR last_name ILIKE $2
+            OR CONCAT(first_name, ' ', last_name) ILIKE $2
+            OR email ILIKE $2
+            OR phone ILIKE $2
+            OR address ILIKE $2
+            OR secondary_address ILIKE $2
+            OR city ILIKE $2
+            OR county ILIKE $2
+            OR state ILIKE $2
+            OR zip_code ILIKE $2
+          )
+      `;
+
+      // Preserve existing behavior for callers that
+      // do not request pagination.
+      const paginationRequested =
+        page !== undefined || limit !== undefined;
+
+      if (!paginationRequested) {
+        const result = await pool.query(
+          `
+            SELECT *
+            FROM owners
+            ${whereClause}
+            ORDER BY last_name ASC, first_name ASC
+          `,
+          [organizationId, search]
+        );
+
+        return res.json({
+          success: true,
+          owners: result.rows
+        });
+      }
+
+      const currentPage = Math.max(
+        1,
+        parseInt(page, 10) || 1
+      );
+
+      const pageSize = Math.min(
+        100,
+        Math.max(1, parseInt(limit, 10) || 100)
+      );
+
+      const offset = (currentPage - 1) * pageSize;
+
+      const countResult = await pool.query(
         `
-          SELECT *
+          SELECT COUNT(*)::int AS total
           FROM owners
-          WHERE organization_id = $1
-            AND (
-              $2::text IS NULL
-              OR first_name ILIKE $2
-              OR last_name ILIKE $2
-              OR CONCAT(first_name, ' ', last_name) ILIKE $2
-              OR email ILIKE $2
-              OR phone ILIKE $2
-              OR address ILIKE $2
-              OR secondary_address ILIKE $2
-              OR city ILIKE $2
-              OR county ILIKE $2
-              OR state ILIKE $2
-              OR zip_code ILIKE $2
-            )
-          ORDER BY last_name ASC, first_name ASC
+          ${whereClause}
         `,
         [organizationId, search]
       );
 
+      const totalRecords = countResult.rows[0].total;
+      const totalPages = Math.ceil(totalRecords / pageSize);
+
+      const result = await pool.query(
+        `
+          SELECT *
+          FROM owners
+          ${whereClause}
+          ORDER BY last_name ASC, first_name ASC
+          LIMIT $3
+          OFFSET $4
+        `,
+        [organizationId, search, pageSize, offset]
+      );
+
       return res.json({
         success: true,
-        owners: result.rows
+        owners: result.rows,
+        pagination: {
+          page: currentPage,
+          limit: pageSize,
+          totalRecords,
+          totalPages
+        }
       });
     }
 
@@ -468,6 +527,7 @@ exports.searchOwners = async (req, res) => {
     });
   }
 };
+
 
 
 // -----------------------------

@@ -4,23 +4,46 @@ import {
   Routes,
   Route,
   Navigate,
-  useLocation
+  useLocation,
 } from 'react-router-dom';
 
 import Container from 'react-bootstrap/Container';
 
 import './App.css';
 
-import AppNavbar from './components/Navbar';
+// ==========================================
+// APP COMPONENTS
+// ==========================================
+
+import AppNavbar from './components/App/Navbar';
+import DocumentTitle from './components/App/DocumentTitle';
+
+// ==========================================
+// AUTHENTICATION & ROUTE PROTECTION
+// ==========================================
 
 import { AuthProvider } from './auth/AuthContext';
 import ProtectedRoute from './auth/ProtectedRoute';
+import RoleProtectedRoute from './auth/RoleProtectedRoute';
+
+// ==========================================
+// GENERAL PAGES
+// ==========================================
 
 import Home from './pages/Home';
 import LoginPage from './pages/LoginPage';
+import NotFoundPage from './pages/NotFoundPage';
+
+// ==========================================
+// USER ADMINISTRATION
+// ==========================================
+
 import AdminCreateUserPage from './pages/AdminCreateUserPage';
 import AdminUserListPage from './pages/AdminUserListPage';
-import NotFoundPage from './pages/NotFoundPage';
+
+// ==========================================
+// RABIES CLINICS
+// ==========================================
 
 import WalkinIntake from './pages/RabiesClinics/WalkinIntake';
 import PublicRegistrationPage from './pages/RabiesClinics/PublicRegistrationPage';
@@ -32,32 +55,61 @@ import ClinicPage from './pages/RabiesClinics/ClinicPage';
 import ClinicList from './pages/RabiesClinics/ClinicList';
 import OwnerProfilePage from './pages/RabiesClinics/OwnerProfilePage';
 
+// ==========================================
+// FORMS & APPLICATIONS
+// ==========================================
+
+// Surrender Forms
 import SurrenderForms from './pages/Forms/SurrenderForms/SurrenderForms';
+
+// Rescue Applications
+import RescueApplications from './pages/Forms/RescueGroupApplications/RescueApplications';
+
+// Shared Form Components
 import FormBuilder from './pages/Forms/FormBuilder/FormBuilder';
-import PublicSurrenderForm from './pages/Forms/PublicForms/PublicSurrenderForm';
 import FormSubmissionReview from './pages/Forms/FormSubmissionReview';
 
-import RescueApplications from './pages/Forms/RescueGroupApplications/RescueApplications';
+// Public Forms
+import PublicSurrenderForm from './pages/Forms/PublicForms/PublicSurrenderForm';
 import PublicRescueApplication from './pages/Forms/PublicForms/PublicRescueApplication';
 
-import LobbySlides from './pages/LobbySlides/LobbySlides';
-
-import PlatformAdminPage from './pages/PlatformAdmin/PlatformAdminPage';
-import RoleProtectedRoute from './auth/RoleProtectedRoute';
-
-// Cat Trap Rentals
-import CatTrapRentals from './pages/CatTrapRental/CatTrapRentals';
-import CatTrapRentalSettings from './pages/CatTrapRental/CatTrapRentalSettings';
-
-// Signing Station
-import SigningSessions from './pages/SigningPages/SigningSessions';
-import SigningStation from './pages/SigningPages/SigningStation';
+// ==========================================
+// SHELTER OPERATIONS
+// ==========================================
 
 import ShelterOperationsHome from './pages/ShelterOperations/ShelterOperationsHome';
 
-// -----------------------------------
+// ==========================================
+// CAT TRAP RENTALS
+// ==========================================
+
+import CatTrapRentals from './pages/CatTrapRental/CatTrapRentals';
+import CatTrapRentalSettings from './pages/CatTrapRental/CatTrapRentalSettings';
+
+// ==========================================
+// LOBBY SLIDES
+// ==========================================
+
+import LobbySlides from './pages/LobbySlides/LobbySlides';
+
+// ==========================================
+// SIGNING STATION
+// ==========================================
+
+import SigningSessions from './pages/SigningPages/SigningSessions';
+import SigningStation from './pages/SigningPages/SigningStation';
+
+// ==========================================
+// PLATFORM ADMINISTRATION
+// ==========================================
+
+import PlatformAdminPage from './pages/PlatformAdmin/PlatformAdminPage';
+
+
+// ==========================================
 // APP LAYOUT
-// -----------------------------------
+// ==========================================
+
 function AppLayout() {
   const location = useLocation();
 
@@ -73,22 +125,30 @@ function AppLayout() {
 
   return (
     <>
+      {/* Global browser tab title management */}
+      <DocumentTitle />
+
+      {/* Navigation */}
       {!hideNavbar && <AppNavbar />}
 
+      {/* Main page content */}
       <Container
         fluid={isSigningStation}
         className={isSigningStation ? 'p-0' : 'py-4'}
       >
         <Routes>
-          {/* -------------------- */}
-          {/* PUBLIC ROUTES */}
-          {/* -------------------- */}
 
+          {/* ====================================== */}
+          {/* PUBLIC ROUTES */}
+          {/* ====================================== */}
+
+          {/* Authentication */}
           <Route
             path="/login"
             element={<LoginPage />}
           />
 
+          {/* Public Clinic Registration */}
           <Route
             path="/register/next-clinic"
             element={<NextClinicRegistrationPage />}
@@ -99,7 +159,7 @@ function AppLayout() {
             element={<PublicRegistrationPage />}
           />
 
-          {/* Organization-specific public forms */}
+          {/* Organization-Specific Public Forms */}
           <Route
             path="/surrender/:organizationSlug/:slug"
             element={<PublicSurrenderForm />}
@@ -110,23 +170,30 @@ function AppLayout() {
             element={<PublicRescueApplication />}
           />
 
-          {/* Dedicated iPad signing station */}
+          {/* Dedicated iPad Signing Station */}
           <Route
             path="/signing-station"
             element={<SigningStation />}
           />
 
-          {/* -------------------- */}
+
+          {/* ====================================== */}
           {/* PROTECTED ROUTES */}
-          {/* -------------------- */}
+          {/* ====================================== */}
 
           <Route element={<ProtectedRoute />}>
+
+            {/* General */}
             <Route
               path="/"
               element={<Home />}
             />
 
-            {/* Rabies Clinics */}
+
+            {/* ---------------------------------- */}
+            {/* RABIES CLINICS */}
+            {/* ---------------------------------- */}
+
             <Route
               path="/clinic-list"
               element={<ClinicList />}
@@ -157,7 +224,11 @@ function AppLayout() {
               element={<OwnerProfilePage />}
             />
 
-            {/* User Administration */}
+
+            {/* ---------------------------------- */}
+            {/* USER ADMINISTRATION */}
+            {/* ---------------------------------- */}
+
             <Route
               path="/admin/create-users"
               element={<AdminCreateUserPage />}
@@ -168,7 +239,11 @@ function AppLayout() {
               element={<AdminUserListPage />}
             />
 
-            {/* Surrender Forms */}
+
+            {/* ---------------------------------- */}
+            {/* SURRENDER FORMS */}
+            {/* ---------------------------------- */}
+
             <Route
               path="/surrender-forms"
               element={<SurrenderForms />}
@@ -184,7 +259,11 @@ function AppLayout() {
               element={<FormSubmissionReview />}
             />
 
-            {/* Rescue Group Applications */}
+
+            {/* ---------------------------------- */}
+            {/* RESCUE GROUP APPLICATIONS */}
+            {/* ---------------------------------- */}
+
             <Route
               path="/rescue-applications"
               element={<RescueApplications />}
@@ -195,19 +274,31 @@ function AppLayout() {
               element={<FormSubmissionReview />}
             />
 
-            {/* Lobby Slides */}
+
+            {/* ---------------------------------- */}
+            {/* LOBBY SLIDES */}
+            {/* ---------------------------------- */}
+
             <Route
               path="/lobby-slides"
               element={<LobbySlides />}
             />
 
-            {/* Shelter Management System */}
+
+            {/* ---------------------------------- */}
+            {/* SHELTER OPERATIONS */}
+            {/* ---------------------------------- */}
+
             <Route
               path="/shelter-operations"
               element={<ShelterOperationsHome />}
             />
 
-            {/* Cat Trap Rentals */}
+
+            {/* ---------------------------------- */}
+            {/* CAT TRAP RENTALS */}
+            {/* ---------------------------------- */}
+
             <Route
               path="/cat-trap-rentals"
               element={<CatTrapRentals />}
@@ -218,13 +309,21 @@ function AppLayout() {
               element={<CatTrapRentalSettings />}
             />
 
-            {/* Signing Session Management */}
+
+            {/* ---------------------------------- */}
+            {/* SIGNING SESSION MANAGEMENT */}
+            {/* ---------------------------------- */}
+
             <Route
               path="/signing-sessions"
               element={<SigningSessions />}
             />
 
-            {/* Platform Administration */}
+
+            {/* ---------------------------------- */}
+            {/* PLATFORM ADMINISTRATION */}
+            {/* ---------------------------------- */}
+
             <Route element={<RoleProtectedRoute requirePlatformAdmin />}>
               <Route
                 path="/platform-admin"
@@ -232,27 +331,40 @@ function AppLayout() {
               />
             </Route>
 
+
+            {/* ---------------------------------- */}
+            {/* NOT FOUND */}
+            {/* ---------------------------------- */}
+
             {/* Logged-in users get actual 404 page */}
             <Route
               path="*"
               element={<NotFoundPage />}
             />
+
           </Route>
 
-          {/* Unauthenticated users get redirected to login */}
+
+          {/* ====================================== */}
+          {/* UNAUTHENTICATED FALLBACK */}
+          {/* ====================================== */}
+
           <Route
             path="*"
             element={<Navigate to="/login" replace />}
           />
+
         </Routes>
       </Container>
     </>
   );
 }
 
-// -----------------------------------
-// APP
-// -----------------------------------
+
+// ==========================================
+// APP ENTRY POINT
+// ==========================================
+
 export default function App() {
   return (
     <BrowserRouter>

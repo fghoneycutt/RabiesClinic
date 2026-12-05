@@ -7,6 +7,8 @@ import Button from 'react-bootstrap/Button';
 import Alert from 'react-bootstrap/Alert';
 import Spinner from 'react-bootstrap/Spinner';
 
+import PhoneNumberInput from '../../components/input/PhoneNumberInput';
+
 export type OrganizationFormData = {
   name: string;
   slug: string;
@@ -112,7 +114,6 @@ export default function OrganizationFormModal({
     <Modal
       show={show}
       onHide={onHide}
-      size="lg"
       centered
       backdrop={saving ? 'static' : true}
       keyboard={!saving}
@@ -185,12 +186,10 @@ export default function OrganizationFormModal({
 
           <Form.Group className="mb-3">
             <Form.Label>Phone Number</Form.Label>
-            <Form.Control
-              type="tel"
+            <PhoneNumberInput
               value={primaryContactPhone}
-              onChange={event => setPrimaryContactPhone(event.target.value)}
+              onChange={setPrimaryContactPhone}
               required
-              maxLength={50}
             />
           </Form.Group>
 

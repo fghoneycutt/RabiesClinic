@@ -1,4 +1,3 @@
-
 import { useEffect, useMemo, useState } from 'react';
 import {
   Alert,
@@ -10,6 +9,7 @@ import {
   Row,
   Spinner
 } from 'react-bootstrap';
+
 import {
   FaCheckCircle,
   FaFileContract,
@@ -28,6 +28,16 @@ import {
   type CatTrapRentalSettings,
   type SigningStation
 } from '../../api/catTrapRentals.api';
+
+import OwnerForm from '../../components/owner/OwnerForm';
+
+import type { OwnerDraft } from '../../types/intake';
+
+import {
+  isValidEmail,
+  isValidPhone,
+  isValidZipCode
+} from '../../utils/ownerValidation';
 
 // ==========================================
 // TYPES
@@ -75,7 +85,9 @@ const addDaysToDate = (dateString: string, days: number) => {
   return `${resultYear}-${resultMonth}-${resultDay}`;
 };
 
-const formatCurrency = (amount: number | string | null | undefined) => {
+const formatCurrency = (
+  amount: number | string | null | undefined
+) => {
   return Number(amount ?? 0).toLocaleString('en-US', {
     style: 'currency',
     currency: 'USD'
@@ -117,7 +129,7 @@ const NewCatTrapRentalModal = ({
   const [selectedStationId, setSelectedStationId] = useState('');
 
   const [renterInformation, setRenterInformation] =
-    useState<CatTrapRenterInformation>({
+    useState<OwnerDraft>({
       first_name: '',
       last_name: '',
       email: '',
@@ -244,40 +256,26 @@ const NewCatTrapRentalModal = ({
     quantity <= availableTraps &&
     Boolean(renterInformation.first_name.trim()) &&
     Boolean(renterInformation.last_name.trim()) &&
-    Boolean(renterInformation.phone.trim()) &&
+    isValidEmail(renterInformation.email) &&
+    isValidPhone(renterInformation.phone) &&
     Boolean(renterInformation.address.trim()) &&
     Boolean(renterInformation.city.trim()) &&
+    Boolean(renterInformation.county.trim()) &&
     Boolean(renterInformation.state.trim()) &&
-    /^\d{5}$/.test(renterInformation.zip_code.trim()) &&
+    isValidZipCode(renterInformation.zip_code) &&
     Boolean(rentalDate) &&
     Boolean(expectedReturnDate) &&
     expectedReturnDate >= rentalDate;
 
   // ----------------------------------------
-  // RENTER FIELD HANDLER
-  // ----------------------------------------
-
-  const updateRenterField = (
-    field: keyof CatTrapRenterInformation,
-    value: string
-  ) => {
-    setRenterInformation((current) => ({
-      ...current,
-      [field]: value
-    }));
-  };
-
-  // ----------------------------------------
   // CREATE PENDING RENTAL
   // ----------------------------------------
 
-  const handleCreateRental = async (
-    event: React.FormEvent<HTMLFormElement>
-  ) => {
-    event.preventDefault();
-
+  const handleCreateRental = async () => {
     if (!canCreateRental) {
-      setError('Please complete all required fields and check your rental details.');
+      setError(
+        'Please complete all required fields and check your rental details.'
+      );
       return;
     }
 
@@ -285,15 +283,30 @@ const NewCatTrapRentalModal = ({
       setSaving(true);
       setError('');
 
+      const renterInformationForApi: CatTrapRenterInformation = {
+        first_name: renterInformation.first_name,
+        last_name: renterInformation.last_name,
+        email: renterInformation.email,
+        phone: renterInformation.phone,
+        address: renterInformation.address,
+        secondary_address: renterInformation.secondary_address,
+        city: renterInformation.city,
+        county: renterInformation.county,
+        state: renterInformation.state,
+        zip_code: renterInformation.zip_code
+      };
+
       const response = await createCatTrapRental({
-        renterInformation,
+        renterInformation: renterInformationForApi,
         quantity,
         rentalDate,
         expectedReturnDate
       });
 
       if (!response.rental) {
-        throw new Error('The rental was created, but no rental record was returned.');
+        throw new Error(
+          'The rental was created, but no rental record was returned.'
+        );
       }
 
       setRental(response.rental);
@@ -405,9 +418,9 @@ const NewCatTrapRentalModal = ({
     onHide();
   };
 
-  // ==========================================
+  // ========================================
   // RENDER
-  // ==========================================
+  // ========================================
 
   return (
     <Modal
@@ -469,7 +482,15 @@ const NewCatTrapRentalModal = ({
 
               <span className="text-muted">→</span>
 
-              <Badge bg={step === 'review' ? 'primary' : step === 'sending' ? 'success' : 'secondary'}>
+              <Badge
+                bg={
+                  step === 'review'
+                    ? 'primary'
+                    : step === 'sending'
+                      ? 'success'
+                      : 'secondary'
+                }
+              >
                 2. Review Contract
               </Badge>
 
@@ -485,12 +506,14 @@ const NewCatTrapRentalModal = ({
             {/* ================================== */}
 
             {step === 'details' && (
-              <Form onSubmit={handleCreateRental}>
+              <div>
                 {/* INVENTORY SUMMARY */}
                 <Alert variant="info">
                   <div className="d-flex align-items-center gap-2">
                     <FaWarehouse />
-                    <strong>Available inventory: {availableTraps} trap(s)</strong>
+                    <strong>
+                      Available inventory: {availableTraps} trap(s)
+                    </strong>
                   </div>
 
                   <div className="small mt-1">
@@ -518,174 +541,10 @@ const NewCatTrapRentalModal = ({
                   Renter Information
                 </h5>
 
-                <Row className="g-3">
-                  <Col md={6}>
-                    <Form.Group>
-                      <Form.Label>
-                        First Name <span className="text-danger">*</span>
-                      </Form.Label>
-
-                      <Form.Control
-                        required
-                        value={renterInformation.first_name}
-                        onChange={(e) =>
-                          updateRenterField('first_name', e.target.value)
-                        }
-                        autoComplete="given-name"
-                      />
-                    </Form.Group>
-                  </Col>
-
-                  <Col md={6}>
-                    <Form.Group>
-                      <Form.Label>
-                        Last Name <span className="text-danger">*</span>
-                      </Form.Label>
-
-                      <Form.Control
-                        required
-                        value={renterInformation.last_name}
-                        onChange={(e) =>
-                          updateRenterField('last_name', e.target.value)
-                        }
-                        autoComplete="family-name"
-                      />
-                    </Form.Group>
-                  </Col>
-
-                  <Col md={6}>
-                    <Form.Group>
-                      <Form.Label>
-                        Phone Number <span className="text-danger">*</span>
-                      </Form.Label>
-
-                      <Form.Control
-                        required
-                        type="tel"
-                        value={renterInformation.phone}
-                        onChange={(e) =>
-                          updateRenterField('phone', e.target.value)
-                        }
-                        autoComplete="tel"
-                      />
-                    </Form.Group>
-                  </Col>
-
-                  <Col md={6}>
-                    <Form.Group>
-                      <Form.Label>Email Address</Form.Label>
-
-                      <Form.Control
-                        type="email"
-                        value={renterInformation.email || ''}
-                        onChange={(e) =>
-                          updateRenterField('email', e.target.value)
-                        }
-                        autoComplete="email"
-                      />
-                    </Form.Group>
-                  </Col>
-
-                  <Col xs={12}>
-                    <Form.Group>
-                      <Form.Label>
-                        Street Address <span className="text-danger">*</span>
-                      </Form.Label>
-
-                      <Form.Control
-                        required
-                        value={renterInformation.address}
-                        onChange={(e) =>
-                          updateRenterField('address', e.target.value)
-                        }
-                        autoComplete="address-line1"
-                      />
-                    </Form.Group>
-                  </Col>
-
-                  <Col xs={12}>
-                    <Form.Group>
-                      <Form.Label>Apartment, Suite, etc.</Form.Label>
-
-                      <Form.Control
-                        value={renterInformation.secondary_address || ''}
-                        onChange={(e) =>
-                          updateRenterField('secondary_address', e.target.value)
-                        }
-                        autoComplete="address-line2"
-                      />
-                    </Form.Group>
-                  </Col>
-
-                  <Col md={5}>
-                    <Form.Group>
-                      <Form.Label>
-                        City <span className="text-danger">*</span>
-                      </Form.Label>
-
-                      <Form.Control
-                        required
-                        value={renterInformation.city}
-                        onChange={(e) =>
-                          updateRenterField('city', e.target.value)
-                        }
-                        autoComplete="address-level2"
-                      />
-                    </Form.Group>
-                  </Col>
-
-                  <Col md={3}>
-                    <Form.Group>
-                      <Form.Label>County</Form.Label>
-
-                      <Form.Control
-                        value={renterInformation.county || ''}
-                        onChange={(e) =>
-                          updateRenterField('county', e.target.value)
-                        }
-                      />
-                    </Form.Group>
-                  </Col>
-
-                  <Col md={2}>
-                    <Form.Group>
-                      <Form.Label>
-                        State <span className="text-danger">*</span>
-                      </Form.Label>
-
-                      <Form.Control
-                        required
-                        value={renterInformation.state}
-                        onChange={(e) =>
-                          updateRenterField('state', e.target.value)
-                        }
-                        autoComplete="address-level1"
-                      />
-                    </Form.Group>
-                  </Col>
-
-                  <Col md={2}>
-                    <Form.Group>
-                      <Form.Label>
-                        ZIP <span className="text-danger">*</span>
-                      </Form.Label>
-
-                      <Form.Control
-                        required
-                        inputMode="numeric"
-                        maxLength={5}
-                        value={renterInformation.zip_code}
-                        onChange={(e) =>
-                          updateRenterField(
-                            'zip_code',
-                            e.target.value.replace(/\D/g, '').slice(0, 5)
-                          )
-                        }
-                        autoComplete="postal-code"
-                      />
-                    </Form.Group>
-                  </Col>
-                </Row>
+                <OwnerForm
+                  owner={renterInformation}
+                  setOwner={setRenterInformation}
+                />
 
                 <hr className="my-4" />
 
@@ -765,14 +624,18 @@ const NewCatTrapRentalModal = ({
                 <Alert variant="light" className="border mt-4 mb-0">
                   <Row className="g-2">
                     <Col xs={6}>
-                      <div className="text-muted small">Deposit per rental</div>
+                      <div className="text-muted small">
+                        Deposit per rental
+                      </div>
                       <div className="fw-bold">
                         {formatCurrency(settings?.deposit_amount)}
                       </div>
                     </Col>
 
                     <Col xs={6}>
-                      <div className="text-muted small">Total deposit</div>
+                      <div className="text-muted small">
+                        Total deposit
+                      </div>
                       <div className="fw-bold">
                         {formatCurrency(
                           Number(settings?.deposit_amount ?? 0) * quantity
@@ -789,8 +652,9 @@ const NewCatTrapRentalModal = ({
 
                 <div className="d-flex justify-content-end mt-4">
                   <Button
-                    type="submit"
+                    type="button"
                     variant="primary"
+                    onClick={handleCreateRental}
                     disabled={!canCreateRental || saving}
                   >
                     {saving ? (
@@ -806,7 +670,7 @@ const NewCatTrapRentalModal = ({
                     )}
                   </Button>
                 </div>
-              </Form>
+              </div>
             )}
 
             {/* ================================== */}

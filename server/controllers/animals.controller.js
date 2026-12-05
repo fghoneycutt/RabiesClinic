@@ -154,6 +154,7 @@ exports.createAnimal = async (req, res) => {
 // -----------------------------
 // GET ANIMALS (ALL OR BY OWNER)
 // -----------------------------
+
 exports.getAnimalsByOwner = async (req, res) => {
   try {
     const organizationId = req.organizationId;
@@ -166,8 +167,11 @@ exports.getAnimalsByOwner = async (req, res) => {
       });
     }
 
-    // If an owner_id was supplied, preserve the existing
-    // owner-specific behavior.
+    // ==========================================
+    // OWNER-SPECIFIC REQUEST
+    // Preserve existing behavior.
+    // ==========================================
+
     if (owner_id) {
       const ownerResult = await pool.query(
         `
@@ -203,22 +207,142 @@ exports.getAnimalsByOwner = async (req, res) => {
       });
     }
 
-    // No owner_id: return every animal belonging to
-    // the active organization, including animals with
-    // no associated owner.
+    // ==========================================
+    // LEGACY UNPAGINATED REQUEST
+    // Preserve existing behavior for other callers.
+    // ==========================================
+
+    const paginationRequested = [
+      'page',
+      'limit',
+      'filter',
+      'search'
+    ].some(key => req.query[key] !== undefined);
+
+    if (!paginationRequested) {
+      const result = await pool.query(
+        `
+          SELECT *
+          FROM animals
+          WHERE organization_id = $1
+          ORDER BY created_at DESC
+        `,
+        [organizationId]
+      );
+
+      return res.json({
+        success: true,
+        animals: result.rows
+      });
+    }
+
+    // ==========================================
+    // PAGINATED SHELTER OPERATIONS REQUEST
+    // ==========================================
+
+    const requestedPage = parseInt(req.query.page, 10);
+    const requestedLimit = parseInt(req.query.limit, 10);
+
+    const page =
+      Number.isInteger(requestedPage) && requestedPage > 0
+        ? requestedPage
+        : 1;
+
+    const limit =
+      Number.isInteger(requestedLimit) && requestedLimit > 0
+        ? Math.min(requestedLimit, 100)
+        : 100;
+
+    const offset = (page - 1) * limit;
+
+    const filter = req.query.filter || 'all';
+    const search = String(req.query.search || '').trim();
+
+    const conditions = [
+      'organization_id = $1'
+    ];
+
+    const values = [organizationId];
+
+    // In-custody filter.
+    if (filter === 'custody') {
+      conditions.push(`
+        LOWER(TRIM(COALESCE(status, ''))) IN (
+          'in custody',
+          'in_custody',
+          'housed',
+          'sheltered',
+          'available',
+          'hold'
+        )
+      `);
+    }
+
+    // Search across animal fields.
+    if (search) {
+      values.push(`%${search}%`);
+
+      const searchParameter = `$${values.length}`;
+
+      conditions.push(`
+        CONCAT_WS(
+          ' ',
+          name,
+          species,
+          primary_breed,
+          secondary_breed,
+          primary_color,
+          secondary_color,
+          sex,
+          status,
+          location
+        ) ILIKE ${searchParameter}
+      `);
+    }
+
+    const whereClause = conditions.join(' AND ');
+
+    // ==========================================
+    // TOTAL MATCHING RECORD COUNT
+    // ==========================================
+
+    const countResult = await pool.query(
+      `
+        SELECT COUNT(*) AS total
+        FROM animals
+        WHERE ${whereClause}
+      `,
+      values
+    );
+
+    const totalRecords = Number(countResult.rows[0].total);
+    const totalPages = Math.ceil(totalRecords / limit);
+
+    // ==========================================
+    // REQUESTED PAGE
+    // ==========================================
+
     const result = await pool.query(
       `
         SELECT *
         FROM animals
-        WHERE organization_id = $1
-        ORDER BY created_at DESC
+        WHERE ${whereClause}
+        ORDER BY created_at DESC, id DESC
+        LIMIT $${values.length + 1}
+        OFFSET $${values.length + 2}
       `,
-      [organizationId]
+      [...values, limit, offset]
     );
 
     return res.json({
       success: true,
-      animals: result.rows
+      animals: result.rows,
+      pagination: {
+        page,
+        limit,
+        totalRecords,
+        totalPages
+      }
     });
 
   } catch (err) {
@@ -230,6 +354,7 @@ exports.getAnimalsByOwner = async (req, res) => {
     });
   }
 };
+
 
 // -----------------------------
 // UPDATE ANIMAL (PARTIAL)

@@ -6,6 +6,7 @@ type Props = {
   onBlur?: () => void;
   isInvalid?: boolean;
   name?: string;
+  required?: boolean;
 };
 
 export default function PhoneNumberInput({
@@ -13,7 +14,7 @@ export default function PhoneNumberInput({
   onChange,
   onBlur,
   isInvalid = false,
-  name = 'phone_number'
+  name = 'phone_number',
 }: Props) {
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     let input = e.target.value;

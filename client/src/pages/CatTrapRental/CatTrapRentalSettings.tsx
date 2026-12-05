@@ -76,6 +76,10 @@ const CatTrapRentalSettings = () => {
     loadSettings();
   }, []);
 
+  useEffect(() => {
+    document.title = 'Cat Trap Rental Settings';
+  }, []);
+
   const updateField = <K extends keyof CatTrapRentalSettingsUpdate>(
     field: K,
     value: CatTrapRentalSettingsUpdate[K]

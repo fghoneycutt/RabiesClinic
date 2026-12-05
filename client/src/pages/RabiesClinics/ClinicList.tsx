@@ -48,7 +48,7 @@ const parseClinicDate = (dateString: string) => {
 export default function Home() {
   const navigate = useNavigate();
 
-  document.title = 'Home';
+  document.title = 'Rabies Clinics';
 
   const [upcoming, setUpcoming] = useState<Clinic[]>([]);
   const [past, setPast] = useState<Clinic[]>([]);

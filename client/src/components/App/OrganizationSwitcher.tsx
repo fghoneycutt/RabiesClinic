@@ -3,8 +3,8 @@ import Form from 'react-bootstrap/Form';
 import Spinner from 'react-bootstrap/Spinner';
 import Alert from 'react-bootstrap/Alert';
 
-import { useAuth } from '../auth/AuthContext';
-import { ACTIVE_ORGANIZATION_STORAGE_KEY } from '../api/api';
+import { useAuth } from '../../auth/AuthContext';
+import { ACTIVE_ORGANIZATION_STORAGE_KEY } from '../../api/api';
 
 export default function OrganizationSwitcher() {
   const {

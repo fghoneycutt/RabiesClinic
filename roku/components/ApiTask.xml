@@ -120,21 +120,16 @@
         ' CACHE CUSTOM SLIDE IMAGES
         ' ==========================================
 
+        
         sub cacheSlideImages(slides as Object)
 
             fileSystem = CreateObject("roFileSystem")
 
-            if fileSystem = invalid
-                print "ERROR: Could not access Roku filesystem"
+            activeCacheFiles = {}
 
-                for each slide in slides
-                    if slide <> invalid
-                        slide.local_image_url = slide.image_url
-                    end if
-                end for
-
-                return
-            end if
+            ' ----------------------------------------------------------
+            ' Identify all images belonging to currently active slides.
+            ' ----------------------------------------------------------
 
             for each slide in slides
 
@@ -142,86 +137,152 @@
                     continue for
                 end if
 
-                if slide.image_path = invalid or slide.image_path = "" or slide.image_url = invalid or slide.image_url = ""
+                slide.local_image_url = ""
+                slide.cache_available = false
 
-                    slide.local_image_url = slide.image_url
-                    continue for
+                if slide.image_path <> invalid and slide.image_path <> ""
+
+                    cacheFileName = "lobby_slide_" + slide.image_path
+
+                    activeCacheFiles[cacheFileName] = true
 
                 end if
 
-                ' image_path is generated as a unique UUID filename
-                ' by the ShelterHelper backend.
-                cacheFileName = "lobby_slide_" + slide.image_path
+            end for
 
+
+            if fileSystem = invalid
+
+                print "ERROR: Could not access Roku filesystem."
+
+                return
+
+            end if
+
+
+            ' ----------------------------------------------------------
+            ' Remove deleted slide images and abandoned downloads.
+            ' ----------------------------------------------------------
+
+            existingFiles = fileSystem.Match("cachefs:/", "lobby_slide_*")
+
+            if existingFiles <> invalid
+
+                for each existingFile in existingFiles
+
+                    filePath = "cachefs:/" + existingFile
+
+                    ' Remove incomplete downloads.
+                    if Right(existingFile, 9) = ".download"
+
+                        fileSystem.Delete(filePath)
+
+                        print "Removed incomplete download: "; existingFile
+
+                    ' Remove images that no longer belong to active slides.
+                    else if not activeCacheFiles.DoesExist(existingFile)
+
+                        fileSystem.Delete(filePath)
+
+                        print "Removed deleted slide image: "; existingFile
+
+                    end if
+
+                end for
+
+            end if
+
+
+            ' ----------------------------------------------------------
+            ' Cache only missing images.
+            ' ----------------------------------------------------------
+
+            for each slide in slides
+
+                if slide = invalid
+                    continue for
+                end if
+
+                if slide.image_path = invalid or slide.image_path = ""
+                    print "Skipping slide without an image path: "; slide.title
+                    continue for
+                end if
+
+                cacheFileName = "lobby_slide_" + slide.image_path
                 cachePath = "cachefs:/" + cacheFileName
 
-                ' Check whether Roku already has this image cached.
                 matches = fileSystem.Match("cachefs:/", cacheFileName)
+
+                ' ------------------------------------------------------
+                ' Existing local image: reuse it.
+                ' ------------------------------------------------------
 
                 if matches <> invalid and matches.Count() > 0
 
                     print "CACHE HIT: "; slide.title
 
                     slide.local_image_url = cachePath
+                    slide.cache_available = true
 
-                else
+                    continue for
 
-                    print "CACHE MISS: "; slide.title
-                    print "Downloading: "; slide.image_url
+                end if
 
-                    tempPath = cachePath + ".download"
 
-                    ' Remove an incomplete download from a previous attempt.
-                    tempMatches = fileSystem.Match("cachefs:/", cacheFileName + ".download")
+                ' ------------------------------------------------------
+                ' Missing local image: download it once.
+                ' ------------------------------------------------------
 
-                    if tempMatches <> invalid and tempMatches.Count() > 0
-                        fileSystem.Delete(tempPath)
-                    end if
+                if slide.image_url = invalid or slide.image_url = ""
 
-                    imageTransfer = CreateObject("roUrlTransfer")
-                    imageTransfer.SetCertificatesFile("common:/certs/ca-bundle.crt")
-                    imageTransfer.InitClientCertificates()
-                    imageTransfer.SetUrl(slide.image_url)
+                    print "ERROR: No remote URL available for: "; slide.title
 
-                    httpCode = imageTransfer.GetToFile(tempPath)
+                    continue for
 
-                    if httpCode = 200
+                end if
 
-                        ' Only make the image available after a successful download.
-                        if fileSystem.Rename(tempPath, cachePath)
+                print "CACHE MISS: "; slide.title
+                print "Downloading new slide image: "; slide.image_url
 
-                            print "CACHED: "; slide.title
+                tempPath = cachePath + ".download"
 
-                            slide.local_image_url = cachePath
+                imageTransfer = CreateObject("roUrlTransfer")
+                imageTransfer.SetCertificatesFile("common:/certs/ca-bundle.crt")
+                imageTransfer.InitClientCertificates()
+                imageTransfer.SetUrl(slide.image_url)
 
-                        else
+                httpCode = imageTransfer.GetToFile(tempPath)
 
-                            print "ERROR: Could not save cached image: "; slide.title
+                if httpCode = 200
 
-                            fileSystem.Delete(tempPath)
+                    if fileSystem.Rename(tempPath, cachePath)
 
-                            ' Fall back to the original remote image URL.
-                            slide.local_image_url = slide.image_url
+                        print "CACHED: "; slide.title
 
-                        end if
+                        slide.local_image_url = cachePath
+                        slide.cache_available = true
 
                     else
 
-                        print "ERROR: Image download failed. HTTP: "; httpCode
-                        print "Slide: "; slide.title
+                        print "ERROR: Could not save cached image: "; slide.title
 
                         fileSystem.Delete(tempPath)
 
-                        ' Preserve slideshow functionality if caching fails.
-                        slide.local_image_url = slide.image_url
-
                     end if
+
+                else
+
+                    print "ERROR: Image download failed. HTTP: "; httpCode
+                    print "Slide: "; slide.title
+
+                    fileSystem.Delete(tempPath)
 
                 end if
 
             end for
 
         end sub
+
 
         ]]>
 

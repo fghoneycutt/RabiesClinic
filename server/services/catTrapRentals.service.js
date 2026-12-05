@@ -543,6 +543,7 @@ exports.getRentalPrintData = async (organizationId, rentalId) => {
   };
 };
 
+
 // ==========================================
 // CREATE PENDING RENTAL
 // ==========================================
@@ -618,6 +619,47 @@ exports.createRental = async (
       );
     }
 
+    // ==========================================
+    // CREATE OWNER RECORD
+    // ==========================================
+
+    const ownerResult = await client.query(
+      `INSERT INTO owners (
+         first_name,
+         last_name,
+         email,
+         phone,
+         address,
+         secondary_address,
+         city,
+         county,
+         state,
+         zip_code,
+         organization_id
+       )
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+       RETURNING id`,
+      [
+        renterInformation.first_name,
+        renterInformation.last_name,
+        renterInformation.email || null,
+        renterInformation.phone || null,
+        renterInformation.address || null,
+        renterInformation.secondary_address || null,
+        renterInformation.city || null,
+        renterInformation.county || null,
+        renterInformation.state || null,
+        renterInformation.zip_code || null,
+        organizationId
+      ]
+    );
+
+    const ownerId = ownerResult.rows[0].id;
+
+    // ==========================================
+    // CREATE RENTAL
+    // ==========================================
+
     const rentalContractSnapshot =
       settings.rental_contract_enabled
         ? settings.rental_contract
@@ -651,7 +693,11 @@ exports.createRental = async (
 
     await client.query('COMMIT');
 
-    return insertResult.rows[0];
+    return {
+      ...insertResult.rows[0],
+      owner_id: ownerId
+    };
+
   } catch (error) {
     await client.query('ROLLBACK');
     throw error;
@@ -659,6 +705,7 @@ exports.createRental = async (
     client.release();
   }
 };
+
 
 // ==========================================
 // SIGNING ENGINE CALLBACKS

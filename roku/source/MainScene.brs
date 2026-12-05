@@ -199,7 +199,7 @@ sub rebuildRotation()
 
         for each slide in m.slides
 
-            if slide <> invalid and slide.image_url <> invalid and slide.image_url <> ""
+            if slide <> invalid and slide.cache_available = true and slide.local_image_url <> invalid and slide.local_image_url <> ""
 
                 slideKey = getSlideKey(slide)
 
@@ -281,9 +281,31 @@ sub rebuildRotation()
 
         m.slideTimer.control = "stop"
 
+        ' Clear all displayed and preloaded images.
+        m.customSlideImage.visible = false
+        m.customSlideImageNext.visible = false
+        m.animalImage.visible = false
+        m.animalImageNext.visible = false
+
+        m.customSlideImage.uri = ""
+        m.customSlideImageNext.uri = ""
+        m.animalImage.uri = ""
+        m.animalImageNext.uri = ""
+
+        ' Invalidate any pending custom-slide load event.
+        m.currentSlideLoadKey = ""
+        m.currentSlideLoadUri = ""
+        m.currentSlideRemoteFallbackAttempted = false
+
+        ' Keep the normal text area available for the empty-state message.
+        m.header.visible = true
+        m.animalName.visible = true
+        m.animalDetails.visible = true
+
         m.animalName.text = "No animals or slides available"
         m.animalDetails.text = ""
-        m.animalImage.uri = ""
+
+        updateStatusDisplay()
 
         return
 
@@ -440,27 +462,13 @@ sub showCurrentItem()
         m.currentSlideLoadKey = getSlideKey(slide)
         m.currentSlideRemoteFallbackAttempted = false
 
-        if slide.local_image_url <> invalid and slide.local_image_url <> ""
+        ' Only display locally cached slide images.
+        m.currentSlideLoadUri = slide.local_image_url
+        m.customSlideImage.uri = m.currentSlideLoadUri
 
-            m.currentSlideLoadUri = slide.local_image_url
-            m.customSlideImage.uri = m.currentSlideLoadUri
-
-            print "Loading custom slide from: "; m.currentSlideLoadUri
-
-        else
-
-            m.currentSlideLoadUri = slide.image_url
-            m.customSlideImage.uri = m.currentSlideLoadUri
-
-            ' No cached image is available, so the remote URL
-            ' is already being used as the first attempt.
-            m.currentSlideRemoteFallbackAttempted = true
-
-            print "Loading custom slide remotely: "; m.currentSlideLoadUri
+        print "Loading custom slide from local cache: "; m.currentSlideLoadUri
 
         end if
-
-    end if
 
     startSlideTimer()
     preloadNextItem()
@@ -513,13 +521,13 @@ sub preloadNextItem()
 
         nextSlide = nextItem.data
 
-        if nextSlide.local_image_url <> invalid and nextSlide.local_image_url <> ""
+        if nextSlide.cache_available = true and nextSlide.local_image_url <> invalid and nextSlide.local_image_url <> ""
             m.customSlideImageNext.uri = nextSlide.local_image_url
         else
-            m.customSlideImageNext.uri = nextSlide.image_url
+            m.customSlideImageNext.uri = ""
         end if
 
-        print "Preloading next custom slide: "; nextSlide.title
+        print "Preloading next custom slide from local cache: "; nextSlide.title
 
     end if
 
@@ -625,36 +633,15 @@ sub onCustomSlideImageLoaded()
 
     print "ERROR: Custom slide image failed to load."
 
-    ' First failure: try the original remote URL if we were using
-    ' a local cached image.
-    if m.currentSlideRemoteFallbackAttempted <> true
-
-        if slide.image_url <> invalid and slide.image_url <> ""
-
-            print "Cached custom slide failed. Retrying remote URL:"
-            print slide.image_url
-
-            m.currentSlideRemoteFallbackAttempted = true
-
-            ' Update the expected URI before assigning the new one.
-            m.currentSlideLoadUri = slide.image_url
-            m.customSlideImage.uri = m.currentSlideLoadUri
-
-            return
-
-        end if
-
-    end if
-
-    ' Remote image also failed. Exclude this slide from the current
-    ' rotation until the next fresh API refresh.
+    ' Do not retry the remote URL. Exclude this slide from the
+    ' current rotation until the next successful API refresh.
     slideKey = getSlideKey(slide)
 
     if slideKey <> ""
 
         m.failedSlideIds[slideKey] = true
 
-        print "ERROR: Custom slide failed locally and remotely."
+        print "ERROR: Cached custom slide failed to load."
         print "Temporarily excluding slide: "; slide.title
 
     else

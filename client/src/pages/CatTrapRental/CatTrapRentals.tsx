@@ -201,6 +201,10 @@ const CatTrapRentals = () => {
     loadData();
   }, [loadData]);
 
+  useEffect(() => {
+    document.title = 'Cat Trap Rentals';
+  }, []);
+
   // ==========================================
   // FILTER RENTALS
   // ==========================================
