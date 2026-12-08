@@ -5,6 +5,11 @@ const multer = require('multer');
 const router = express.Router();
 
 const {
+  authenticate,
+  resolveOrganizationContext
+} = require('../middleware/auth.middleware');
+
+const {
   getLobbySlides,
   getDisplaySlides,
   createLobbySlide,
@@ -16,7 +21,7 @@ const {
 const upload = multer({
   storage: multer.memoryStorage(),
   limits: {
-    fileSize: 10 * 1024 * 1024 // 10 MB
+    fileSize: 10 * 1024 * 1024
   },
   fileFilter: (req, file, cb) => {
     const allowedTypes = [
@@ -35,6 +40,11 @@ const upload = multer({
 
 // Public endpoint for the Roku slideshow.
 router.get('/display', getDisplaySlides);
+
+// All staff management routes require authentication
+// and organization context.
+router.use(authenticate);
+router.use(resolveOrganizationContext);
 
 // Staff management endpoints.
 router.get('/', getLobbySlides);

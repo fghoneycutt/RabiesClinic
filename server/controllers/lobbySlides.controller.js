@@ -57,16 +57,20 @@ function parseBoolean(value, defaultValue = true) {
 
 // ============================================================
 // GET /lobby-slides
-// Retrieve all slides for staff management
+// Retrieve slides for the current organization
 // ============================================================
 
 const getLobbySlides = async (req, res) => {
   try {
-    const result = await db.query(`
-      SELECT *
-      FROM public.lobby_slides
-      ORDER BY display_order ASC, created_at DESC
-    `);
+    const result = await db.query(
+      `
+        SELECT *
+        FROM public.lobby_slides
+        WHERE organization_id = $1
+        ORDER BY display_order ASC, created_at DESC
+      `,
+      [req.organizationId]
+    );
 
     res.json({
       slides: result.rows.map(formatSlide)
@@ -129,6 +133,14 @@ const createLobbySlide = async (req, res) => {
   let uploadedPath = null;
 
   try {
+    const organizationId = req.organizationId;
+
+    if (!organizationId) {
+      return res.status(400).json({
+        error: 'Organization context is required.'
+      });
+    }
+
     const {
       title,
       description,
@@ -232,7 +244,7 @@ const createLobbySlide = async (req, res) => {
       throw new Error('Image upload failed.');
     }
 
-    // Create database record.
+    // Create database record, associated with the current organization.
     const result = await db.query(
       `
         INSERT INTO public.lobby_slides (
@@ -243,9 +255,10 @@ const createLobbySlide = async (req, res) => {
           starts_at,
           ends_at,
           display_order,
-          duration_seconds
+          duration_seconds,
+          organization_id
         )
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
         RETURNING *
       `,
       [
@@ -256,9 +269,13 @@ const createLobbySlide = async (req, res) => {
         startDate || null,
         endDate || null,
         order,
-        duration
+        duration,
+        organizationId
       ]
     );
+
+    // The database record now exists, so do not clean up the image.
+    uploadedPath = null;
 
     res.status(201).json({
       message: 'Lobby slide created successfully.',
@@ -270,12 +287,22 @@ const createLobbySlide = async (req, res) => {
 
     // Remove uploaded image if the database insert failed.
     if (uploadedPath) {
-      const { error: cleanupError } = await supabase.storage
-        .from(BUCKET)
-        .remove([uploadedPath]);
+      try {
+        const { error: cleanupError } = await supabase.storage
+          .from(BUCKET)
+          .remove([uploadedPath]);
 
-      if (cleanupError) {
-        console.error('Could not clean up uploaded image:', cleanupError);
+        if (cleanupError) {
+          console.error(
+            'Could not clean up uploaded image:',
+            cleanupError
+          );
+        }
+      } catch (cleanupError) {
+        console.error(
+          'Error attempting to clean up uploaded image:',
+          cleanupError
+        );
       }
     }
 
@@ -294,6 +321,7 @@ const createLobbySlide = async (req, res) => {
 const updateLobbySlide = async (req, res) => {
   try {
     const { id } = req.params;
+    const organizationId = req.organizationId;
 
     const allowedFields = {
       title: 'title',
@@ -375,14 +403,15 @@ const updateLobbySlide = async (req, res) => {
 
     updates.push('updated_at = NOW()');
 
-    // Retrieve current schedule for validation.
+    // Retrieve current schedule, restricted to the current organization.
     const current = await db.query(
       `
         SELECT starts_at, ends_at
         FROM public.lobby_slides
         WHERE id = $1
+          AND organization_id = $2
       `,
-      [id]
+      [id, organizationId]
     );
 
     if (current.rows.length === 0) {
@@ -410,16 +439,27 @@ const updateLobbySlide = async (req, res) => {
     }
 
     values.push(id);
+    const idPlaceholder = values.length;
+
+    values.push(organizationId);
+    const organizationPlaceholder = values.length;
 
     const result = await db.query(
       `
         UPDATE public.lobby_slides
         SET ${updates.join(', ')}
-        WHERE id = $${values.length}
+        WHERE id = $${idPlaceholder}
+          AND organization_id = $${organizationPlaceholder}
         RETURNING *
       `,
       values
     );
+
+    if (result.rows.length === 0) {
+      return res.status(404).json({
+        error: 'Lobby slide not found.'
+      });
+    }
 
     res.json({
       message: 'Lobby slide updated successfully.',
@@ -444,14 +484,17 @@ const updateLobbySlide = async (req, res) => {
 const deleteLobbySlide = async (req, res) => {
   try {
     const { id } = req.params;
+    const organizationId = req.organizationId;
 
+    // Only retrieve slides belonging to the current organization.
     const result = await db.query(
       `
         SELECT image_path
         FROM public.lobby_slides
         WHERE id = $1
+          AND organization_id = $2
       `,
-      [id]
+      [id, organizationId]
     );
 
     if (result.rows.length === 0) {
@@ -475,13 +518,14 @@ const deleteLobbySlide = async (req, res) => {
       });
     }
 
-    // Remove database record.
+    // Remove the organization-scoped database record.
     await db.query(
       `
         DELETE FROM public.lobby_slides
         WHERE id = $1
+          AND organization_id = $2
       `,
-      [id]
+      [id, organizationId]
     );
 
     res.json({
