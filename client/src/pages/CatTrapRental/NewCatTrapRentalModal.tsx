@@ -144,7 +144,6 @@ const NewCatTrapRentalModal = ({
   const [ownerResults, setOwnerResults] = useState<ExistingOwner[]>([]);
   const [searchingOwners, setSearchingOwners] = useState(false);
   const [ownerSearchError, setOwnerSearchError] = useState('');
-  const [selectedOwnerName, setSelectedOwnerName] = useState('');
 
   const [quantity, setQuantity] = useState(1);
   const [rentalDate, setRentalDate] = useState(getLocalDate());
@@ -212,7 +211,6 @@ const NewCatTrapRentalModal = ({
         setOwnerSearch('');
         setOwnerResults([]);
         setOwnerSearchError('');
-        setSelectedOwnerName('');
 
         setSelectedStationId('');
       } catch (err: any) {
@@ -308,12 +306,6 @@ const NewCatTrapRentalModal = ({
       state: owner.state || 'NC',
       zip_code: owner.zip_code || ''
     });
-
-    setSelectedOwnerName(
-      [owner.first_name, owner.last_name]
-        .filter(Boolean)
-        .join(' ')
-    );
 
     setOwnerSearch('');
     setOwnerResults([]);
@@ -619,7 +611,6 @@ const NewCatTrapRentalModal = ({
                       value={ownerSearch}
                       onChange={(e) => {
                         setOwnerSearch(e.target.value);
-                        setSelectedOwnerName('');
                       }}
                       disabled={sending}
                     />
