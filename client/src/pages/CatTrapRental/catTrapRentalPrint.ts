@@ -1,8 +1,5 @@
 
-// ==========================================
-// CAT TRAP RENTAL CONTRACT PRINT TEMPLATE
-// ==========================================
-
+import { api } from '../../api/api';
 import printStyles from './catTrapRental.css?inline';
 
 export interface CatTrapRentalPrintOrganization {
@@ -81,29 +78,14 @@ export const buildCatTrapRentalPrintHtml = ({
   signaturePath,
   signatureText
 }: CatTrapRentalPrintOptions): string => {
-  // ==========================================
-  // ORGANIZATION INFORMATION
-  // ==========================================
-
-  const organizationName =
-    organization?.name?.trim() || '';
-
-  const organizationAddress =
-    organization?.physical_address || '';
-
-  const organizationPhone =
-    organization?.primary_contact_phone || '';
-
-  // ==========================================
-  // RENTER INFORMATION
-  // ==========================================
+  const organizationName = organization?.name?.trim() || '';
+  const organizationAddress = organization?.physical_address || '';
+  const organizationPhone = organization?.primary_contact_phone || '';
 
   const renterName = [
     renter?.first_name,
     renter?.last_name
-  ]
-    .filter(Boolean)
-    .join(' ') || '—';
+  ].filter(Boolean).join(' ') || '—';
 
   const renterAddress = [
     renter?.address,
@@ -113,12 +95,7 @@ export const buildCatTrapRentalPrintHtml = ({
       renter?.state,
       renter?.zip_code
     )
-  ]
-    .filter(Boolean)
-    .join(', ') || '—';
-
-  const renterEmail = renter?.email || '—';
-  const renterPhone = renter?.phone || '—';
+  ].filter(Boolean).join(', ') || '—';
 
   // ==========================================
   // SIGNATURE
@@ -193,11 +170,10 @@ export const buildCatTrapRentalPrintHtml = ({
 
       <div class="loaned-to">
         <strong>Loaned to:</strong>
-
         <div>${escapeHtml(renterName)}</div>
         <div>${escapeHtml(renterAddress)}</div>
-        <div>${escapeHtml(renterEmail)}</div>
-        <div>${escapeHtml(renterPhone)}</div>
+        <div>${escapeHtml(renter?.email || '—')}</div>
+        <div>${escapeHtml(renter?.phone || '—')}</div>
       </div>
     </div>
   `;
@@ -215,6 +191,14 @@ export const buildCatTrapRentalPrintHtml = ({
 
         <style>
           ${printStyles}
+
+          body {
+            background: #ffffff;
+          }
+
+          img {
+            max-width: 100%;
+          }
         </style>
       </head>
 
@@ -234,4 +218,54 @@ export const buildCatTrapRentalPrintHtml = ({
       </body>
     </html>
   `;
+};
+
+// ==========================================
+// OPEN GENERATED PDF IN NEW TAB
+// ==========================================
+
+export const openCatTrapRentalPdf = async (
+  options: CatTrapRentalPrintOptions,
+  pdfWindow?: Window
+): Promise<void> => {
+  const targetWindow = pdfWindow || window.open('', '_blank');
+
+  if (!targetWindow) {
+    throw new Error(
+      'Your browser blocked the PDF window. Please allow pop-ups for ShelterHelper and try again.'
+    );
+  }
+
+  try {
+    const html = buildCatTrapRentalPrintHtml(options);
+
+    const response = await api.post(
+      '/cat-trap-rentals/pdf',
+      { html },
+      {
+        responseType: 'blob'
+      }
+    );
+
+    const pdfBlob = new Blob(
+      [response.data],
+      { type: 'application/pdf' }
+    );
+
+    const pdfUrl = URL.createObjectURL(pdfBlob);
+
+    if (targetWindow.closed) {
+      URL.revokeObjectURL(pdfUrl);
+      throw new Error('The PDF window was closed before the document was ready.');
+    }
+
+    targetWindow.location.href = pdfUrl;
+
+  } catch (error) {
+    if (!targetWindow.closed) {
+      targetWindow.close();
+    }
+
+    throw error;
+  }
 };

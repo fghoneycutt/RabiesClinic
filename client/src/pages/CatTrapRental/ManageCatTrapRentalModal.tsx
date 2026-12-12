@@ -33,7 +33,7 @@ import {
 
 import { api } from '../../api/api';
 import { useAuth } from '../../auth/AuthContext';
-import { buildCatTrapRentalPrintHtml } from './catTrapRentalPrint';
+import { openCatTrapRentalPdf } from './catTrapRentalPrint';
 
 // ==========================================
 // PROPS
@@ -379,19 +379,10 @@ ${depositText}`;
   // ==========================================
   // PRINT SIGNED CONTRACT
   // ==========================================
-
+  
   const handlePrintContract = async (
     contractType: 'rental' | 'returned'
   ) => {
-    const printWindow = window.open('', '_blank');
-
-    if (!printWindow) {
-      setError(
-        'Your browser blocked the print window. Please allow pop-ups for this site and try again.'
-      );
-      return;
-    }
-
     try {
       setPrintingContract(true);
       setError('');
@@ -415,7 +406,6 @@ ${depositText}`;
           : printData.rental.return_signature_text;
 
       if (!contract?.trim()) {
-        printWindow.close();
         setError(
           `No saved ${contractType === 'rental' ? 'rental' : 'return'} contract was found for this rental.`
         );
@@ -427,7 +417,7 @@ ${depositText}`;
           ? 'Cat Trap Rental Contract'
           : 'Cat Trap Return Contract';
 
-      const html = buildCatTrapRentalPrintHtml({
+      await openCatTrapRentalPdf({
         title,
         contract,
         organization: selectedOrganization as {
@@ -442,37 +432,13 @@ ${depositText}`;
         signatureText
       });
 
-      printWindow.document.open();
-      printWindow.document.write(html);
-      printWindow.document.close();
-
-      printWindow.onload = () => {
-        printWindow.focus();
-        printWindow.print();
-      };
-
-      // Fallback in case the browser does not fire the load event
-      // after document.write().
-      window.setTimeout(() => {
-        if (!printWindow.closed) {
-          printWindow.focus();
-          printWindow.print();
-        }
-      }, 750);
-
-      setSuccess(
-        `${contractType === 'rental' ? 'Rental' : 'Return'} contract opened for printing.`
-      );
     } catch (err: any) {
-      console.error('Unable to print rental contract:', err);
-
-      if (!printWindow.closed) {
-        printWindow.close();
-      }
+      console.error('Unable to generate rental contract PDF:', err);
 
       setError(
         err?.response?.data?.message ||
-        'Unable to retrieve the signed contract for printing.'
+        err?.message ||
+        'Unable to generate the signed contract PDF.'
       );
     } finally {
       setPrintingContract(false);

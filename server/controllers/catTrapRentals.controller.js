@@ -1,5 +1,6 @@
 
 const catTrapRentalsService = require('../services/catTrapRentals.service');
+const puppeteer = require('puppeteer');
 
 // ==========================================
 // HELPERS
@@ -17,6 +18,102 @@ const getRentalId = (req) => {
   const id = Number(req.params.id);
 
   return Number.isInteger(id) && id > 0 ? id : null;
+};
+
+// ==========================================
+// GENERATE CONTRACT PDF
+// POST /api/cat-trap-rentals/pdf
+// ==========================================
+
+exports.generateContractPdf = async (req, res) => {
+  const { html } = req.body || {};
+
+  if (
+    typeof html !== 'string' ||
+    !html.trim() ||
+    html.length > 2 * 1024 * 1024
+  ) {
+    return res.status(400).json({
+      message: 'Valid contract HTML is required. Maximum size is 2 MB.'
+    });
+  }
+
+  let browser;
+
+  try {
+    browser = await puppeteer.launch({
+      headless: true,
+      args: [
+        '--no-sandbox',
+        '--disable-setuid-sandbox',
+        '--disable-dev-shm-usage'
+      ]
+    });
+
+    const page = await browser.newPage();
+
+    await page.setContent(html, {
+      waitUntil: 'networkidle0',
+      timeout: 30000
+    });
+
+    // Wait for fonts and images to finish loading.
+    await page.evaluate(async () => {
+      if (document.fonts?.ready) {
+        await document.fonts.ready;
+      }
+
+      const images = Array.from(document.images);
+
+      await Promise.all(
+        images.map((image) => {
+          if (image.complete) {
+            return Promise.resolve();
+          }
+
+          return new Promise((resolve) => {
+            image.onload = resolve;
+            image.onerror = resolve;
+          });
+        })
+      );
+    });
+
+    const pdf = await page.pdf({
+      format: 'Letter',
+      printBackground: true,
+      preferCSSPageSize: true,
+      displayHeaderFooter: false,
+      margin: {
+        top: '0.5in',
+        right: '0.5in',
+        bottom: '0.5in',
+        left: '0.5in'
+      }
+    });
+
+    res.set({
+      'Content-Type': 'application/pdf',
+      'Content-Disposition': 'inline; filename="cat-trap-rental-contract.pdf"',
+      'Content-Length': pdf.length
+    });
+
+    return res.send(Buffer.from(pdf));
+
+  } catch (error) {
+    console.error('Cat trap contract PDF generation error:', error);
+
+    return res.status(500).json({
+      message: 'Unable to generate the contract PDF.'
+    });
+
+  } finally {
+    if (browser) {
+      await browser.close().catch((error) => {
+        console.error('Unable to close PDF browser:', error);
+      });
+    }
+  }
 };
 
 // ==========================================

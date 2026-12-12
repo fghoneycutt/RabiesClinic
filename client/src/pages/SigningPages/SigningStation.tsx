@@ -371,18 +371,48 @@ const SigningStation = () => {
         setSuccess('');
         setScreen('signing');
       } catch (err: any) {
-        if (err.response?.status === 404) {
-          setActiveSession(null);
-          setScreen('waiting');
-        } else if (err.response?.status !== 409) {
-          setError(
-            getErrorMessage(
-              err,
-              'Unable to retrieve a signing session.'
-            )
-          );
-        }
-      } finally {
+          if (err.response?.status === 404) {
+            setActiveSession(null);
+
+            // Keep the current idle screen.
+          } else if (err.response?.status === 409) {
+            // The station already has an active session.
+            // Recover it instead of silently ignoring the conflict.
+            try {
+              const recoveryResponse = await stationApiWithToken(
+                stationToken
+              ).get('/signing-sessions/station/recover');
+
+              if (recoveryResponse.data.session) {
+                const sessionData: ActiveSigningSession =
+                  recoveryResponse.data;
+
+                await startCustomerSession(sessionData);
+
+                setActiveSession(sessionData);
+                setCurrentDocumentIndex(0);
+                setSignature(null);
+                setError('');
+                setSuccess('');
+                setScreen('signing');
+              }
+            } catch (recoveryError: any) {
+              setError(
+                getErrorMessage(
+                  recoveryError,
+                  'Unable to recover the active signing session.'
+                )
+              );
+            }
+          } else {
+            setError(
+              getErrorMessage(
+                err,
+                'Unable to retrieve a signing session.'
+              )
+            );
+          }
+        } finally {
         checkingForSession.current = false;
 
         if (showLoading) {

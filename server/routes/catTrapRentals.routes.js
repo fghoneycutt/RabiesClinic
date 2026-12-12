@@ -40,6 +40,9 @@ router.use(authenticate);
 router.use(resolveOrganizationContext);
 router.use(requireModule('cat_trap_rentals'));
 
+// GENERATE CONTRACT PDF
+router.post('/pdf', catTrapRentalsController.generateContractPdf);
+
 // SETTINGS
 router.get('/settings', catTrapRentalsController.getSettings);
 router.put('/settings', catTrapRentalsController.updateSettings);
