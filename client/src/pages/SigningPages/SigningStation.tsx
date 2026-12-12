@@ -100,6 +100,9 @@ const stationApiWithToken = (token: string) =>
 // ==========================================
 
 const SigningStation = () => {
+  useEffect(() => {
+    document.title = 'Sign Document';
+  }, []);
   const [stationToken, setStationToken] = useState(
     () => localStorage.getItem(STATION_TOKEN_KEY) || ''
   );
@@ -139,17 +142,6 @@ const SigningStation = () => {
 
   const currentDocument =
     activeSession?.documents[currentDocumentIndex];
-
-  const requiredDocuments =
-    activeSession?.documents.filter(
-      document => document.requires_signature
-    ) || [];
-
-  const currentRequiredDocumentIndex = activeSession
-    ? requiredDocuments.findIndex(
-        document => document.id === currentDocument?.id
-      )
-    : -1;
 
   const isPdf = currentDocument?.content_format === 'pdf';
 
@@ -584,22 +576,22 @@ const SigningStation = () => {
     setScreen('waiting');
   };
 
-  const disconnectStation = () => {
-    const confirmed = window.confirm(
-      'Remove this iPad pairing? Staff will need to generate a new pairing code before it can be used again.'
-    );
+  // const disconnectStation = () => {
+  //   const confirmed = window.confirm(
+  //     'Remove this iPad pairing? Staff will need to generate a new pairing code before it can be used again.'
+  //   );
 
-    if (!confirmed) return;
+  //   if (!confirmed) return;
 
-    localStorage.removeItem(STATION_TOKEN_KEY);
-    localStorage.removeItem(STATION_IDENTITY_KEY);
+  //   localStorage.removeItem(STATION_TOKEN_KEY);
+  //   localStorage.removeItem(STATION_IDENTITY_KEY);
 
-    setStationToken('');
-    setStation(null);
-    setActiveSession(null);
-    setSignature(null);
-    setScreen('pairing');
-  };
+  //   setStationToken('');
+  //   setStation(null);
+  //   setActiveSession(null);
+  //   setSignature(null);
+  //   setScreen('pairing');
+  // };
 
   // ==========================================
   // SHARED KIOSK HEADER
@@ -608,24 +600,10 @@ const SigningStation = () => {
   const kioskHeader = (
     <div className="d-flex justify-content-between align-items-center mb-4">
       <div>
-        <div className="d-flex align-items-center gap-2">
-          <FaTabletAlt className="text-primary" />
-          <h5 className="mb-0">ShelterHelper Signing</h5>
-        </div>
-
         <small className="text-muted">
-          {station?.name || 'Signing Station'}
+          <FaTabletAlt className="text-primary" />{station?.name || 'Signing Station'}
         </small>
       </div>
-
-      <Button
-        size="sm"
-        variant="outline-secondary"
-        onClick={disconnectStation}
-      >
-        <FaSignOutAlt className="me-1" />
-        Unpair
-      </Button>
     </div>
   );
 
@@ -829,11 +807,6 @@ const SigningStation = () => {
           <Card.Body className="p-4">
             <div className="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
               <div>
-                <Badge bg="primary" className="mb-2">
-                  Document {currentDocumentIndex + 1} of{' '}
-                  {activeSession.documents.length}
-                </Badge>
-
                 <h3 className="mb-0">
                   {currentDocument.title}
                 </h3>
@@ -904,12 +877,6 @@ const SigningStation = () => {
             )}
 
             <div className="d-flex justify-content-between align-items-center mt-4 flex-wrap gap-2">
-              <small className="text-muted">
-                {currentDocument.requires_signature
-                  ? `Required signatures: ${currentRequiredDocumentIndex + 1} of ${requiredDocuments.length}`
-                  : 'Please review this document before continuing.'}
-              </small>
-
               <Button
                 size="lg"
                 onClick={submitSignature}
