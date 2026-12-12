@@ -15,7 +15,6 @@ import {
   FaFileSignature,
   FaCheckCircle,
   FaSync,
-  FaSignOutAlt
 } from 'react-icons/fa';
 
 import SignatureInput, {
