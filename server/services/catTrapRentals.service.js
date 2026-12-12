@@ -543,7 +543,6 @@ exports.getRentalPrintData = async (organizationId, rentalId) => {
   };
 };
 
-
 // ==========================================
 // CREATE PENDING RENTAL
 // ==========================================
@@ -562,10 +561,19 @@ exports.createRental = async (
     body.renterInformation
   );
 
+  const clean = (value) =>
+    value === '' || value === undefined
+      ? null
+      : value;
+
   const client = await pool.connect();
 
   try {
     await client.query('BEGIN');
+
+    // ==========================================
+    // GET SETTINGS AND LOCK INVENTORY
+    // ==========================================
 
     // Serialize rental reservations for this organization.
     const settings = await getSettingsRow(
@@ -584,6 +592,10 @@ exports.createRental = async (
       );
     }
 
+    // ==========================================
+    // VALIDATE RENTAL DATES
+    // ==========================================
+
     const rentalDate = body.rentalDate
       ? validateDate(body.rentalDate, 'Rental date')
       : getToday();
@@ -598,11 +610,17 @@ exports.createRental = async (
       );
     }
 
+    // ==========================================
+    // CHECK AVAILABLE INVENTORY
+    // ==========================================
+
     const reservedResult = await client.query(
-      `SELECT COALESCE(SUM(quantity), 0)::INTEGER AS reserved
-       FROM cat_trap_rentals
-       WHERE organization_id = $1
-         AND status IN ('active', 'pending_signature')`,
+      `
+        SELECT COALESCE(SUM(quantity), 0)::INTEGER AS reserved
+        FROM cat_trap_rentals
+        WHERE organization_id = $1
+          AND status IN ('active', 'pending_signature')
+      `,
       [organizationId]
     );
 
@@ -610,7 +628,8 @@ exports.createRental = async (
       reservedResult.rows[0].reserved
     );
 
-    const available = Number(settings.total_traps) - currentlyReserved;
+    const available =
+      Number(settings.total_traps) - currentlyReserved;
 
     if (quantity > available) {
       throw createError(
@@ -620,44 +639,149 @@ exports.createRental = async (
     }
 
     // ==========================================
-    // CREATE OWNER RECORD
+    // FIND EXISTING OWNER
     // ==========================================
 
-    const ownerResult = await client.query(
-      `INSERT INTO owners (
-         first_name,
-         last_name,
-         email,
-         phone,
-         address,
-         secondary_address,
-         city,
-         county,
-         state,
-         zip_code,
-         organization_id
-       )
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
-       RETURNING id`,
-      [
-        renterInformation.first_name,
-        renterInformation.last_name,
-        renterInformation.email || null,
-        renterInformation.phone || null,
-        renterInformation.address || null,
-        renterInformation.secondary_address || null,
-        renterInformation.city || null,
-        renterInformation.county || null,
-        renterInformation.state || null,
-        renterInformation.zip_code || null,
-        organizationId
-      ]
-    );
+    const conditions = [];
 
-    const ownerId = ownerResult.rows[0].id;
+    const params = [
+      renterInformation.first_name,
+      renterInformation.last_name,
+      organizationId
+    ];
+
+    let paramIndex = 4;
+
+    if (renterInformation.phone?.trim()) {
+      conditions.push(`phone = $${paramIndex}`);
+      params.push(renterInformation.phone.trim());
+      paramIndex++;
+    }
+
+    if (renterInformation.email?.trim()) {
+      conditions.push(
+        `LOWER(email) = LOWER($${paramIndex})`
+      );
+      params.push(renterInformation.email.trim());
+      paramIndex++;
+    }
+
+    if (renterInformation.address?.trim()) {
+      conditions.push(
+        `LOWER(address) = LOWER($${paramIndex})`
+      );
+      params.push(renterInformation.address.trim());
+      paramIndex++;
+    }
+
+    let existingOwner = { rows: [] };
+
+    if (conditions.length > 0) {
+      existingOwner = await client.query(
+        `
+          SELECT id
+          FROM owners
+          WHERE organization_id = $3
+            AND LOWER(first_name) = LOWER($1)
+            AND LOWER(last_name) = LOWER($2)
+            AND (
+              ${conditions.join(' OR ')}
+            )
+          LIMIT 1
+          FOR UPDATE
+        `,
+        params
+      );
+    }
+
+    let ownerId;
 
     // ==========================================
-    // CREATE RENTAL
+    // UPDATE EXISTING OWNER OR CREATE NEW OWNER
+    // ==========================================
+
+    if (existingOwner.rows.length > 0) {
+      // ----------------------------------------
+      // UPDATE EXISTING OWNER
+      // ----------------------------------------
+
+      ownerId = existingOwner.rows[0].id;
+
+      await client.query(
+        `
+          UPDATE owners
+          SET
+            email = $1,
+            phone = $2,
+            address = $3,
+            secondary_address = $4,
+            city = $5,
+            county = $6,
+            state = $7,
+            zip_code = $8
+          WHERE id = $9
+            AND organization_id = $10
+        `,
+        [
+          clean(renterInformation.email),
+          clean(renterInformation.phone),
+          clean(renterInformation.address),
+          clean(renterInformation.secondary_address),
+          clean(renterInformation.city),
+          clean(renterInformation.county),
+          clean(renterInformation.state),
+          clean(renterInformation.zip_code),
+          ownerId,
+          organizationId
+        ]
+      );
+
+    } else {
+      // ----------------------------------------
+      // CREATE NEW OWNER
+      // ----------------------------------------
+
+      const ownerResult = await client.query(
+        `
+          INSERT INTO owners (
+            first_name,
+            last_name,
+            email,
+            phone,
+            address,
+            secondary_address,
+            city,
+            county,
+            state,
+            zip_code,
+            organization_id
+          )
+          VALUES (
+            $1, $2, $3, $4, $5,
+            $6, $7, $8, $9, $10, $11
+          )
+          RETURNING id
+        `,
+        [
+          renterInformation.first_name,
+          renterInformation.last_name,
+          clean(renterInformation.email),
+          clean(renterInformation.phone),
+          clean(renterInformation.address),
+          clean(renterInformation.secondary_address),
+          clean(renterInformation.city),
+          clean(renterInformation.county),
+          clean(renterInformation.state),
+          clean(renterInformation.zip_code),
+          organizationId
+        ]
+      );
+
+      ownerId = ownerResult.rows[0].id;
+    }
+
+    // ==========================================
+    // CREATE RENTAL CONTRACT SNAPSHOT
     // ==========================================
 
     const rentalContractSnapshot =
@@ -665,20 +789,29 @@ exports.createRental = async (
         ? settings.rental_contract
         : null;
 
+    // ==========================================
+    // CREATE PENDING RENTAL
+    // ==========================================
+
     const insertResult = await client.query(
-      `INSERT INTO cat_trap_rentals (
-         organization_id,
-         renter_information,
-         quantity,
-         rental_date,
-         expected_return_date,
-         deposit_amount,
-         rental_contract_snapshot,
-         status,
-         created_by
-       )
-       VALUES ($1, $2, $3, $4, $5, $6, $7, 'pending_signature', $8)
-       RETURNING *`,
+      `
+        INSERT INTO cat_trap_rentals (
+          organization_id,
+          renter_information,
+          quantity,
+          rental_date,
+          expected_return_date,
+          deposit_amount,
+          rental_contract_snapshot,
+          status,
+          created_by
+        )
+        VALUES (
+          $1, $2, $3, $4, $5, $6, $7,
+          'pending_signature', $8
+        )
+        RETURNING *
+      `,
       [
         organizationId,
         JSON.stringify(renterInformation),
@@ -691,6 +824,10 @@ exports.createRental = async (
       ]
     );
 
+    // ==========================================
+    // COMMIT
+    // ==========================================
+
     await client.query('COMMIT');
 
     return {
@@ -701,11 +838,11 @@ exports.createRental = async (
   } catch (error) {
     await client.query('ROLLBACK');
     throw error;
+
   } finally {
     client.release();
   }
 };
-
 
 // ==========================================
 // SIGNING ENGINE CALLBACKS

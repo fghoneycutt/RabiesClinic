@@ -1,3 +1,4 @@
+
 import { useEffect, useState } from 'react';
 import {
   Alert,
@@ -120,8 +121,7 @@ const ManageCatTrapRentalModal = ({
   const [expectedReturnDate, setExpectedReturnDate] = useState('');
   const [returnDate, setReturnDate] = useState(today());
   const [stationId, setStationId] = useState('');
-  const [depositReturned, setDepositReturned] = useState(false);
-  const [returnNotes, setReturnNotes] = useState('');
+  const [depositReturned, setDepositReturned] = useState(true);
 
   const [savingDueDate, setSavingDueDate] = useState(false);
   const [sendingReturn, setSendingReturn] = useState(false);
@@ -133,7 +133,6 @@ const ManageCatTrapRentalModal = ({
   const [editingReturn, setEditingReturn] = useState(false);
   const [editReturnDate, setEditReturnDate] = useState('');
   const [editDepositReturned, setEditDepositReturned] = useState(false);
-  const [editReturnNotes, setEditReturnNotes] = useState('');
   const [savingReturnDetails, setSavingReturnDetails] = useState(false);
 
   // Contract printing
@@ -155,13 +154,11 @@ const ManageCatTrapRentalModal = ({
 
     setReturnDate(today());
     setStationId('');
-    setDepositReturned(false);
-    setReturnNotes('');
+    setDepositReturned(true);
 
     setEditingReturn(false);
     setEditReturnDate(rental.return_date?.slice(0, 10) || today());
     setEditDepositReturned(Boolean(rental.deposit_returned));
-    setEditReturnNotes(rental.return_notes || '');
 
     let cancelled = false;
 
@@ -307,14 +304,19 @@ Expected return date: ${formatDate(rental.expected_return_date)}
 
 The renter acknowledges the return of the cat trap equipment listed above.`;
 
+      const depositText = depositReturned
+        ? `Deposit refunded: Yes
+Deposit amount: ${formatCurrency(rental.deposit_amount)}`
+        : `Deposit refunded: No
+Deposit amount: ${formatCurrency(rental.deposit_amount)}
+The deposit has not been refunded to the renter.`;
+
       const returnDetails = `
 
 RETURN DETAILS
 
 Actual return date: ${formatDate(returnDate)}
-Deposit refunded: ${depositReturned ? 'Yes' : 'No'}
-Deposit amount: ${formatCurrency(rental.deposit_amount)}
-${returnNotes.trim() ? `Return notes: ${returnNotes.trim()}` : ''}`;
+${depositText}`;
 
       const expiresAt = new Date(
         Date.now() + 30 * 60 * 1000
@@ -330,8 +332,7 @@ ${returnNotes.trim() ? `Return notes: ${returnNotes.trim()}` : ''}`;
 
         metadata: {
           returnDate,
-          depositReturned,
-          notes: returnNotes.trim() || null
+          depositReturned
         },
 
         documents: [
@@ -359,12 +360,10 @@ ${returnNotes.trim() ? `Return notes: ${returnNotes.trim()}` : ''}`;
         sessionData as Parameters<typeof createSigningSession>[0]
       );
 
-      setSuccess(
-        `The return contract has been queued for ${selectedStation.name}. ` +
-        'The rental will remain active until the customer signs.'
-      );
-
       await onUpdated();
+
+      // Close the modal after the signing session is successfully created.
+      onHide();
     } catch (err: any) {
       console.error('Unable to create return signing session:', err);
 
@@ -425,9 +424,8 @@ ${returnNotes.trim() ? `Return notes: ${returnNotes.trim()}` : ''}`;
 
       const title =
         contractType === 'rental'
-          ? `Cat Trap Rental Contract`
-          : `Cat Trap Return Contract`;
-
+          ? 'Cat Trap Rental Contract'
+          : 'Cat Trap Return Contract';
 
       const html = buildCatTrapRentalPrintHtml({
         title,
@@ -501,11 +499,6 @@ ${returnNotes.trim() ? `Return notes: ${returnNotes.trim()}` : ''}`;
       return;
     }
 
-    if (editReturnNotes.length > 5000) {
-      setError('Return notes cannot exceed 5,000 characters.');
-      return;
-    }
-
     try {
       setSavingReturnDetails(true);
       setError('');
@@ -514,7 +507,7 @@ ${returnNotes.trim() ? `Return notes: ${returnNotes.trim()}` : ''}`;
       await updateCatTrapRentalReturnDetails(rental.id, {
         returnDate: editReturnDate,
         depositReturned: editDepositReturned,
-        returnNotes: editReturnNotes.trim()
+        returnNotes: ''
       });
 
       setEditingReturn(false);
@@ -537,7 +530,6 @@ ${returnNotes.trim() ? `Return notes: ${returnNotes.trim()}` : ''}`;
   const handleCancelReturnEdit = () => {
     setEditReturnDate(rental.return_date?.slice(0, 10) || today());
     setEditDepositReturned(Boolean(rental.deposit_returned));
-    setEditReturnNotes(rental.return_notes || '');
     setEditingReturn(false);
     setError('');
   };
@@ -711,13 +703,6 @@ ${returnNotes.trim() ? `Return notes: ${returnNotes.trim()}` : ''}`;
             </h5>
 
             <div className="border rounded p-3 mb-4">
-              <p className="text-muted small mb-3">
-                Current due date:{' '}
-                <strong>
-                  {formatDate(rental.expected_return_date)}
-                </strong>
-              </p>
-
               <Row className="align-items-end g-2">
                 <Col sm={8}>
                   <Form.Group>
@@ -762,12 +747,6 @@ ${returnNotes.trim() ? `Return notes: ${returnNotes.trim()}` : ''}`;
             </h5>
 
             <div className="border rounded p-3">
-              <Alert variant="info" className="small">
-                The return contract will be sent to the selected iPad.
-                This rental will remain active until the customer signs
-                the return contract.
-              </Alert>
-
               <Form.Group className="mb-3">
                 <Form.Label>Return Date</Form.Label>
                 <Form.Control
@@ -784,21 +763,6 @@ ${returnNotes.trim() ? `Return notes: ${returnNotes.trim()}` : ''}`;
                   label="Deposit has been refunded to the renter"
                   checked={depositReturned}
                   onChange={(e) => setDepositReturned(e.target.checked)}
-                />
-                <Form.Text className="text-muted">
-                  This records the refund confirmation only. No payment
-                  is processed or tracked in the app.
-                </Form.Text>
-              </Form.Group>
-
-              <Form.Group className="mb-3">
-                <Form.Label>Return Notes (Optional)</Form.Label>
-                <Form.Control
-                  as="textarea"
-                  rows={2}
-                  value={returnNotes}
-                  onChange={(e) => setReturnNotes(e.target.value)}
-                  placeholder="Any notes about the returned traps..."
                 />
               </Form.Group>
 
@@ -914,26 +878,6 @@ ${returnNotes.trim() ? `Return notes: ${returnNotes.trim()}` : ''}`;
                         setEditDepositReturned(e.target.checked)
                       }
                     />
-                    <Form.Text className="text-muted">
-                      This only updates the refund record. It does not
-                      process a payment.
-                    </Form.Text>
-                  </Form.Group>
-
-                  <Form.Group className="mb-3">
-                    <Form.Label>Return Notes</Form.Label>
-                    <Form.Control
-                      as="textarea"
-                      rows={3}
-                      maxLength={5000}
-                      value={editReturnNotes}
-                      disabled={savingReturnDetails}
-                      onChange={(e) => setEditReturnNotes(e.target.value)}
-                      placeholder="Notes about the returned traps..."
-                    />
-                    <Form.Text className="text-muted">
-                      {editReturnNotes.length}/5000 characters
-                    </Form.Text>
                   </Form.Group>
 
                   <div className="d-flex justify-content-end gap-2">
@@ -965,34 +909,23 @@ ${returnNotes.trim() ? `Return notes: ${returnNotes.trim()}` : ''}`;
                   </div>
                 </>
               ) : (
-                <>
-                  <Row className="g-3">
-                    <Col md={6}>
-                      <div className="text-muted small">Actual Return Date</div>
-                      <div className="fw-semibold">
-                        {formatDate(editReturnDate)}
-                      </div>
-                    </Col>
-
-                    <Col md={6}>
-                      <div className="text-muted small">Deposit Refunded</div>
-                      <div>
-                        {editDepositReturned
-                          ? <Badge bg="success">Yes</Badge>
-                          : <Badge bg="secondary">No</Badge>}
-                      </div>
-                    </Col>
-                  </Row>
-
-                  {editReturnNotes && (
-                    <div className="mt-3 pt-3 border-top">
-                      <div className="text-muted small">Return Notes</div>
-                      <div style={{ whiteSpace: 'pre-wrap' }}>
-                        {editReturnNotes}
-                      </div>
+                <Row className="g-3">
+                  <Col md={6}>
+                    <div className="text-muted small">Actual Return Date</div>
+                    <div className="fw-semibold">
+                      {formatDate(editReturnDate)}
                     </div>
-                  )}
-                </>
+                  </Col>
+
+                  <Col md={6}>
+                    <div className="text-muted small">Deposit Refunded</div>
+                    <div>
+                      {editDepositReturned
+                        ? <Badge bg="success">Yes</Badge>
+                        : <Badge bg="secondary">No</Badge>}
+                    </div>
+                  </Col>
+                </Row>
               )}
             </div>
 

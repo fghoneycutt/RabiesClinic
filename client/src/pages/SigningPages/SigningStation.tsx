@@ -333,8 +333,8 @@ const SigningStation = () => {
     async (showLoading = false) => {
       if (!stationToken || checkingForSession.current) return;
 
-      // Only check while the station is waiting.
-      if (screen !== 'waiting') return;
+      // Check while waiting or displaying the Thank You screen.
+      if (screen !== 'waiting' && screen !== 'complete') return;
 
       checkingForSession.current = true;
 
@@ -351,7 +351,12 @@ const SigningStation = () => {
 
         if (!response.data.session) {
           setActiveSession(null);
-          setScreen('waiting');
+
+          // Preserve the Thank You screen until another session arrives.
+          if (screen === 'waiting') {
+            setScreen('waiting');
+          }
+
           return;
         }
 
@@ -434,12 +439,15 @@ const SigningStation = () => {
   // ==========================================
 
   useEffect(() => {
-    // Only poll when paired and waiting for a document.
-    if (!stationToken || screen !== 'waiting') {
+    // Poll while waiting OR displaying the Thank You screen.
+    if (
+      !stationToken ||
+      (screen !== 'waiting' && screen !== 'complete')
+    ) {
       return;
     }
 
-    // Check immediately when entering the waiting screen.
+    // Check immediately when entering either screen.
     checkForSession();
 
     // Continue checking every 3 seconds.

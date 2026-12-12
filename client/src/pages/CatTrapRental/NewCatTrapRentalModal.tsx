@@ -1,10 +1,11 @@
+
 import { useEffect, useMemo, useState } from 'react';
 import {
   Alert,
-  Badge,
   Button,
   Col,
   Form,
+  ListGroup,
   Modal,
   Row,
   Spinner
@@ -12,8 +13,7 @@ import {
 
 import {
   FaCheckCircle,
-  FaFileContract,
-  FaPaperPlane,
+  FaFileSignature,
   FaUser,
   FaWarehouse
 } from 'react-icons/fa';
@@ -23,14 +23,14 @@ import {
   createSigningSession,
   getCatTrapRentalSettings,
   getSigningStations,
-  type CatTrapRental,
   type CatTrapRenterInformation,
   type CatTrapRentalSettings,
   type SigningStation
 } from '../../api/catTrapRentals.api';
 
-import OwnerForm from '../../components/owner/OwnerForm';
+import { api } from '../../api/api';
 
+import OwnerForm from '../../components/owner/OwnerForm';
 import type { OwnerDraft } from '../../types/intake';
 
 import {
@@ -49,12 +49,23 @@ interface NewCatTrapRentalModalProps {
   onCreated: () => void | Promise<void>;
 }
 
-type RentalStep = 'details' | 'review' | 'sending';
-
 type StationWithPairing = SigningStation & {
   is_paired?: boolean;
-  last_seen_at?: string | null;
 };
+
+interface ExistingOwner {
+  id: string;
+  first_name: string | null;
+  last_name: string | null;
+  email: string | null;
+  phone: string | null;
+  address: string | null;
+  secondary_address: string | null;
+  city: string | null;
+  county: string | null;
+  state: string | null;
+  zip_code: string | null;
+}
 
 // ==========================================
 // HELPERS
@@ -94,16 +105,6 @@ const formatCurrency = (
   });
 };
 
-const formatDate = (date: string | null | undefined) => {
-  if (!date) return '—';
-
-  const [year, month, day] = date.slice(0, 10).split('-').map(Number);
-
-  if (!year || !month || !day) return '—';
-
-  return new Date(year, month - 1, day).toLocaleDateString();
-};
-
 // ==========================================
 // COMPONENT
 // ==========================================
@@ -117,14 +118,10 @@ const NewCatTrapRentalModal = ({
   // STATE
   // ----------------------------------------
 
-  const [step, setStep] = useState<RentalStep>('details');
-
   const [settings, setSettings] =
     useState<CatTrapRentalSettings | null>(null);
 
   const [stations, setStations] = useState<StationWithPairing[]>([]);
-
-  const [rental, setRental] = useState<CatTrapRental | null>(null);
 
   const [selectedStationId, setSelectedStationId] = useState('');
 
@@ -142,13 +139,20 @@ const NewCatTrapRentalModal = ({
       zip_code: ''
     });
 
+  // Existing owner search
+  const [ownerSearch, setOwnerSearch] = useState('');
+  const [ownerResults, setOwnerResults] = useState<ExistingOwner[]>([]);
+  const [searchingOwners, setSearchingOwners] = useState(false);
+  const [ownerSearchError, setOwnerSearchError] = useState('');
+  const [selectedOwnerName, setSelectedOwnerName] = useState('');
+
   const [quantity, setQuantity] = useState(1);
   const [rentalDate, setRentalDate] = useState(getLocalDate());
   const [expectedReturnDate, setExpectedReturnDate] = useState('');
 
   const [loading, setLoading] = useState(false);
-  const [saving, setSaving] = useState(false);
   const [sending, setSending] = useState(false);
+  const [sent, setSent] = useState(false);
 
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
@@ -166,6 +170,8 @@ const NewCatTrapRentalModal = ({
       try {
         setLoading(true);
         setError('');
+        setSuccess('');
+        setSent(false);
 
         const [settingsResult, stationsResult] = await Promise.all([
           getCatTrapRentalSettings(),
@@ -203,10 +209,12 @@ const NewCatTrapRentalModal = ({
           zip_code: ''
         });
 
-        setRental(null);
+        setOwnerSearch('');
+        setOwnerResults([]);
+        setOwnerSearchError('');
+        setSelectedOwnerName('');
+
         setSelectedStationId('');
-        setStep('details');
-        setSuccess('');
       } catch (err: any) {
         console.error('Unable to initialize rental form:', err);
 
@@ -231,24 +239,106 @@ const NewCatTrapRentalModal = ({
   }, [show]);
 
   // ----------------------------------------
+  // SEARCH EXISTING OWNERS
+  // ----------------------------------------
+
+  useEffect(() => {
+    const search = ownerSearch.trim();
+
+    if (!show || search.length < 2) {
+      setOwnerResults([]);
+      setOwnerSearchError('');
+      setSearchingOwners(false);
+      return;
+    }
+
+    let cancelled = false;
+
+    const timeout = window.setTimeout(async () => {
+      try {
+        setSearchingOwners(true);
+        setOwnerSearchError('');
+
+        const response = await api.get('/owners', {
+          params: {
+            q: search
+          }
+        });
+
+        if (cancelled) return;
+
+        setOwnerResults(response.data.owners || []);
+      } catch (err: any) {
+        if (!cancelled) {
+          console.error('Unable to search existing owners:', err);
+
+          setOwnerResults([]);
+          setOwnerSearchError(
+            err?.response?.data?.message ||
+            'Unable to search existing owners.'
+          );
+        }
+      } finally {
+        if (!cancelled) {
+          setSearchingOwners(false);
+        }
+      }
+    }, 300);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timeout);
+    };
+  }, [ownerSearch, show]);
+
+  // ----------------------------------------
+  // SELECT EXISTING OWNER
+  // ----------------------------------------
+
+  const handleSelectOwner = (owner: ExistingOwner) => {
+    setRenterInformation({
+      first_name: owner.first_name || '',
+      last_name: owner.last_name || '',
+      email: owner.email || '',
+      phone: owner.phone || '',
+      address: owner.address || '',
+      secondary_address: owner.secondary_address || '',
+      city: owner.city || '',
+      county: owner.county || '',
+      state: owner.state || 'NC',
+      zip_code: owner.zip_code || ''
+    });
+
+    setSelectedOwnerName(
+      [owner.first_name, owner.last_name]
+        .filter(Boolean)
+        .join(' ')
+    );
+
+    setOwnerSearch('');
+    setOwnerResults([]);
+    setOwnerSearchError('');
+  };
+
+  // ----------------------------------------
   // AVAILABLE STATIONS
   // ----------------------------------------
 
   const availableStations = useMemo(() => {
     return stations.filter(
-      (station) =>
+      station =>
         station.is_active &&
         station.is_paired === true
     );
   }, [stations]);
 
   // ----------------------------------------
-  // FORM VALIDATION
+  // INVENTORY AND VALIDATION
   // ----------------------------------------
 
   const availableTraps = Number(settings?.total_traps ?? 0);
 
-  const canCreateRental =
+  const canSendContract =
     Boolean(settings?.rental_contract_enabled) &&
     Boolean(settings?.rental_contract?.trim()) &&
     availableTraps > 0 &&
@@ -265,23 +355,39 @@ const NewCatTrapRentalModal = ({
     isValidZipCode(renterInformation.zip_code) &&
     Boolean(rentalDate) &&
     Boolean(expectedReturnDate) &&
-    expectedReturnDate >= rentalDate;
+    expectedReturnDate >= rentalDate &&
+    Boolean(selectedStationId) &&
+    availableStations.some(
+      station => station.id === selectedStationId
+    );
 
   // ----------------------------------------
-  // CREATE PENDING RENTAL
+  // CREATE RENTAL AND SEND CONTRACT
   // ----------------------------------------
 
-  const handleCreateRental = async () => {
-    if (!canCreateRental) {
+  const handleSendToStation = async () => {
+    if (!canSendContract) {
       setError(
-        'Please complete all required fields and check your rental details.'
+        'Please complete all required fields, select a signing station, and check your rental details.'
       );
       return;
     }
 
+    const selectedStation = availableStations.find(
+      station => station.id === selectedStationId
+    );
+
+    if (!selectedStation) {
+      setError('The selected signing station is unavailable.');
+      return;
+    }
+
+    let rentalCreated = false;
+
     try {
-      setSaving(true);
+      setSending(true);
       setError('');
+      setSuccess('');
 
       const renterInformationForApi: CatTrapRenterInformation = {
         first_name: renterInformation.first_name,
@@ -296,6 +402,10 @@ const NewCatTrapRentalModal = ({
         zip_code: renterInformation.zip_code
       };
 
+      // ======================================
+      // CREATE PENDING RENTAL
+      // ======================================
+
       const response = await createCatTrapRental({
         renterInformation: renterInformationForApi,
         quantity,
@@ -309,48 +419,19 @@ const NewCatTrapRentalModal = ({
         );
       }
 
-      setRental(response.rental);
-      setStep('review');
+      rentalCreated = true;
 
-      setSuccess(
-        'Rental created and inventory reserved. Review the contract before sending it to the signing station.'
-      );
-    } catch (err: any) {
-      console.error('Unable to create cat trap rental:', err);
+      const rental = response.rental;
 
-      setError(
-        err?.response?.data?.message ||
-        err?.message ||
-        'Unable to create the rental.'
-      );
-    } finally {
-      setSaving(false);
-    }
-  };
+      if (!rental.rental_contract_snapshot?.trim()) {
+        throw new Error(
+          `Rental #${rental.id} was created, but its saved contract snapshot is missing.`
+        );
+      }
 
-  // ----------------------------------------
-  // SEND CONTRACT TO SIGNING STATION
-  // ----------------------------------------
-
-  const handleSendToStation = async () => {
-    if (!rental) {
-      setError('No rental record is available.');
-      return;
-    }
-
-    if (!selectedStationId) {
-      setError('Select a signing station first.');
-      return;
-    }
-
-    if (!rental.rental_contract_snapshot?.trim()) {
-      setError('The rental does not have a saved contract snapshot.');
-      return;
-    }
-
-    try {
-      setSending(true);
-      setError('');
+      // ======================================
+      // CREATE SIGNING SESSION
+      // ======================================
 
       const renterName = [
         renterInformation.first_name,
@@ -388,21 +469,39 @@ const NewCatTrapRentalModal = ({
         ]
       });
 
-      setStep('sending');
+      // ======================================
+      // SUCCESS
+      // ======================================
+
+      setSent(true);
 
       setSuccess(
-        'The rental contract has been sent to the signing station.'
+        `Rental #${rental.id} has been created and its contract has been queued for ${selectedStation.name}.`
       );
 
       await onCreated();
-      onHide();
-    } catch (err: any) {
-      console.error('Unable to send rental contract:', err);
 
-      setError(
+    } catch (err: any) {
+      console.error('Unable to create and send cat trap rental:', err);
+
+      const message =
         err?.response?.data?.message ||
-        'Unable to send the contract to the signing station. The pending rental has been retained so you can try again.'
-      );
+        err?.message ||
+        'Unable to create the rental and send its contract.';
+
+      if (rentalCreated) {
+        setError(
+          `The rental was created, but the contract could not be sent to the signing station. ${message} The rental may still be pending signature and its inventory reserved.`
+        );
+
+        try {
+          await onCreated();
+        } catch (refreshError) {
+          console.error('Unable to refresh rental list:', refreshError);
+        }
+      } else {
+        setError(message);
+      }
     } finally {
       setSending(false);
     }
@@ -413,7 +512,7 @@ const NewCatTrapRentalModal = ({
   // ----------------------------------------
 
   const handleClose = () => {
-    if (saving || sending) return;
+    if (sending) return;
 
     onHide();
   };
@@ -428,17 +527,14 @@ const NewCatTrapRentalModal = ({
       onHide={handleClose}
       size="xl"
       centered
-      backdrop={saving || sending ? 'static' : true}
-      keyboard={!saving && !sending}
+      backdrop={sending ? 'static' : true}
+      keyboard={!sending}
       scrollable
     >
-      <Modal.Header closeButton={!saving && !sending}>
+      <Modal.Header closeButton={!sending}>
         <Modal.Title className="fw-bold">
-          <FaFileContract className="me-2 text-primary" />
-
-          {step === 'details' && 'New Cat Trap Rental'}
-          {step === 'review' && 'Review Rental Contract'}
-          {step === 'sending' && 'Rental Contract Sent'}
+          <FaFileSignature className="me-2 text-primary" />
+          {sent ? 'Rental Contract Sent' : 'New Cat Trap Rental'}
         </Modal.Title>
       </Modal.Header>
 
@@ -474,39 +570,8 @@ const NewCatTrapRentalModal = ({
               </Alert>
             )}
 
-            {/* STEP INDICATOR */}
-            <div className="d-flex align-items-center gap-2 mb-4">
-              <Badge bg={step === 'details' ? 'primary' : 'success'}>
-                1. Rental Details
-              </Badge>
-
-              <span className="text-muted">→</span>
-
-              <Badge
-                bg={
-                  step === 'review'
-                    ? 'primary'
-                    : step === 'sending'
-                      ? 'success'
-                      : 'secondary'
-                }
-              >
-                2. Review Contract
-              </Badge>
-
-              <span className="text-muted">→</span>
-
-              <Badge bg={step === 'sending' ? 'success' : 'secondary'}>
-                3. Send to iPad
-              </Badge>
-            </div>
-
-            {/* ================================== */}
-            {/* STEP 1: RENTAL DETAILS */}
-            {/* ================================== */}
-
-            {step === 'details' && (
-              <div>
+            {!sent && (
+              <>
                 {/* INVENTORY SUMMARY */}
                 <Alert variant="info">
                   <div className="d-flex align-items-center gap-2">
@@ -517,15 +582,17 @@ const NewCatTrapRentalModal = ({
                   </div>
 
                   <div className="small mt-1">
-                    The requested traps will be reserved when the rental
-                    is created. They will not become an active rental
-                    until the customer signs.
+                    Inventory will be reserved when the rental is created.
+                    The rental becomes active after the customer signs
+                    the contract on the iPad.
                   </div>
                 </Alert>
 
                 {/* CONTRACT CONFIGURATION */}
-                {!settings?.rental_contract_enabled ||
-                  !settings?.rental_contract?.trim() ? (
+                {(
+                  !settings?.rental_contract_enabled ||
+                  !settings?.rental_contract?.trim()
+                ) && (
                   <Alert variant="danger">
                     <strong>Rental contract not configured.</strong>
                     <div className="small mt-1">
@@ -533,13 +600,87 @@ const NewCatTrapRentalModal = ({
                       Rental Settings before creating a rental.
                     </div>
                   </Alert>
-                ) : null}
+                )}
 
                 {/* RENTER INFORMATION */}
                 <h5 className="fw-bold mb-3">
                   <FaUser className="me-2 text-muted" />
                   Renter Information
                 </h5>
+
+                {/* EXISTING OWNER SEARCH */}
+                <Form.Group className="mb-3">
+                  <Form.Label>Search Existing Owners</Form.Label>
+
+                  <div className="position-relative">
+                    <Form.Control
+                      type="search"
+                      placeholder="Search by name, phone, email, or address..."
+                      value={ownerSearch}
+                      onChange={(e) => {
+                        setOwnerSearch(e.target.value);
+                        setSelectedOwnerName('');
+                      }}
+                      disabled={sending}
+                    />
+
+                    {searchingOwners && (
+                      <div className="position-absolute top-50 end-0 translate-middle-y me-3">
+                        <Spinner size="sm" />
+                      </div>
+                    )}
+                  </div>
+
+                  {ownerSearchError && (
+                    <Alert variant="danger" className="mt-2 mb-0">
+                      {ownerSearchError}
+                    </Alert>
+                  )}
+
+                  {ownerResults.length > 0 && (
+                    <ListGroup className="mt-2">
+                      {ownerResults.map((owner) => (
+                        <ListGroup.Item
+                          key={owner.id}
+                          action
+                          onClick={() => handleSelectOwner(owner)}
+                          disabled={sending}
+                        >
+                          <div className="fw-semibold">
+                            {[owner.first_name, owner.last_name]
+                              .filter(Boolean)
+                              .join(' ') || 'Unnamed Owner'}
+                          </div>
+
+                          <div className="small text-muted">
+                            {[owner.phone, owner.email]
+                              .filter(Boolean)
+                              .join(' • ')}
+                          </div>
+
+                          <div className="small text-muted">
+                            {[
+                              owner.address,
+                              owner.city,
+                              owner.state,
+                              owner.zip_code
+                            ].filter(Boolean).join(', ')}
+                          </div>
+                        </ListGroup.Item>
+                      ))}
+                    </ListGroup>
+                  )}
+
+                  {ownerSearch.trim().length >= 2 &&
+                    !searchingOwners &&
+                    !ownerSearchError &&
+                    ownerResults.length === 0 && (
+                      <div className="text-muted small mt-2">
+                        No existing owners found. You can enter a new renter
+                        below.
+                      </div>
+                    )}
+                </Form.Group>
 
                 <OwnerForm
                   owner={renterInformation}
@@ -567,8 +708,10 @@ const NewCatTrapRentalModal = ({
                         min={1}
                         max={availableTraps}
                         value={quantity}
-                        onChange={(e) =>
-                          setQuantity(Math.max(1, Number(e.target.value) || 1))
+                        onChange={e =>
+                          setQuantity(
+                            Math.max(1, Number(e.target.value) || 1)
+                          )
                         }
                       />
 
@@ -588,7 +731,7 @@ const NewCatTrapRentalModal = ({
                         required
                         type="date"
                         value={rentalDate}
-                        onChange={(e) => {
+                        onChange={e => {
                           setRentalDate(e.target.value);
 
                           if (
@@ -613,7 +756,7 @@ const NewCatTrapRentalModal = ({
                         type="date"
                         min={rentalDate}
                         value={expectedReturnDate}
-                        onChange={(e) =>
+                        onChange={e =>
                           setExpectedReturnDate(e.target.value)
                         }
                       />
@@ -621,7 +764,8 @@ const NewCatTrapRentalModal = ({
                   </Col>
                 </Row>
 
-                <Alert variant="light" className="border mt-4 mb-0">
+                {/* DEPOSIT SUMMARY */}
+                <Alert variant="light" className="border mt-4">
                   <Row className="g-2">
                     <Col xs={6}>
                       <div className="text-muted small">
@@ -650,218 +794,79 @@ const NewCatTrapRentalModal = ({
                   </div>
                 </Alert>
 
+                {/* SIGNING STATION */}
+                <hr className="my-4" />
+
+                <h5 className="fw-bold mb-3">
+                  <FaFileSignature className="me-2 text-muted" />
+                  Signing Station
+                </h5>
+
+                {availableStations.length === 0 ? (
+                  <Alert variant="warning">
+                    No active, paired signing stations are available.
+                    Pair and activate an iPad before creating a rental.
+                  </Alert>
+                ) : (
+                  <Form.Group>
+                    <Form.Label>
+                      Select iPad <span className="text-danger">*</span>
+                    </Form.Label>
+
+                    <Form.Select
+                      value={selectedStationId}
+                      onChange={e =>
+                        setSelectedStationId(e.target.value)
+                      }
+                    >
+                      <option value="">
+                        Select a signing station...
+                      </option>
+
+                      {availableStations.map(station => (
+                        <option key={station.id} value={station.id}>
+                          {station.name}
+                        </option>
+                      ))}
+                    </Form.Select>
+
+                    <Form.Text className="text-muted">
+                      The selected iPad will automatically receive the
+                      rental contract for the customer to review and sign.
+                    </Form.Text>
+                  </Form.Group>
+                )}
+
+                {/* SINGLE CREATE/SEND BUTTON */}
                 <div className="d-flex justify-content-end mt-4">
                   <Button
                     type="button"
                     variant="primary"
-                    onClick={handleCreateRental}
-                    disabled={!canCreateRental || saving}
-                  >
-                    {saving ? (
-                      <>
-                        <Spinner size="sm" className="me-2" />
-                        Creating Rental...
-                      </>
-                    ) : (
-                      <>
-                        <FaFileContract className="me-2" />
-                        Create Rental & Review Contract
-                      </>
-                    )}
-                  </Button>
-                </div>
-              </div>
-            )}
-
-            {/* ================================== */}
-            {/* STEP 2: CONTRACT REVIEW */}
-            {/* ================================== */}
-
-            {step === 'review' && rental && (
-              <>
-                <Alert variant="info">
-                  <strong>Review the contract before sending it.</strong>
-                  <div className="small mt-1">
-                    This is the saved contract snapshot attached to rental
-                    #{rental.id}. The customer will see this document on
-                    the signing station.
-                  </div>
-                </Alert>
-
-                {/* RENTAL SUMMARY */}
-                <div className="border rounded p-3 mb-4">
-                  <Row className="g-3">
-                    <Col md={6}>
-                      <div className="text-muted small">Renter</div>
-                      <div className="fw-semibold">
-                        {renterInformation.first_name}{' '}
-                        {renterInformation.last_name}
-                      </div>
-                    </Col>
-
-                    <Col md={6}>
-                      <div className="text-muted small">Phone</div>
-                      <div className="fw-semibold">
-                        {renterInformation.phone}
-                      </div>
-                    </Col>
-
-                    <Col md={4}>
-                      <div className="text-muted small">Quantity</div>
-                      <div className="fw-semibold">
-                        {rental.quantity} trap(s)
-                      </div>
-                    </Col>
-
-                    <Col md={4}>
-                      <div className="text-muted small">Rental Date</div>
-                      <div className="fw-semibold">
-                        {formatDate(rental.rental_date)}
-                      </div>
-                    </Col>
-
-                    <Col md={4}>
-                      <div className="text-muted small">Expected Return</div>
-                      <div className="fw-semibold">
-                        {formatDate(rental.expected_return_date)}
-                      </div>
-                    </Col>
-                  </Row>
-
-                  <div className="mt-3">
-                    <Badge bg="warning" text="dark">
-                      Pending Signature
-                    </Badge>
-                    <span className="text-muted small ms-2">
-                      Rental #{rental.id}
-                    </span>
-                  </div>
-                </div>
-
-                {/* CONTRACT SNAPSHOT */}
-                <div className="mb-4">
-                  <div className="d-flex justify-content-between align-items-center mb-2">
-                    <h6 className="fw-bold mb-0">
-                      <FaFileContract className="me-2 text-muted" />
-                      Rental Contract
-                    </h6>
-                    <Badge bg="secondary">Saved Snapshot</Badge>
-                  </div>
-
-                  <div
-                    className="border rounded p-3 bg-white"
-                    style={{
-                      maxHeight: '420px',
-                      overflowY: 'auto'
-                    }}
-                  >
-                    <div
-                      className="rental-contract-preview"
-                      dangerouslySetInnerHTML={{
-                        __html: rental.rental_contract_snapshot || ''
-                      }}
-                    />
-                  </div>
-                </div>
-
-                {/* STATION SELECTOR */}
-                <Form.Group>
-                  <Form.Label className="fw-semibold">
-                    <FaWarehouse className="me-2 text-muted" />
-                    Signing Station
-                  </Form.Label>
-
-                  {availableStations.length === 0 ? (
-                    <Alert variant="warning" className="mb-0">
-                      No active, paired signing stations are available.
-                      Pair and activate an iPad before sending this contract.
-                    </Alert>
-                  ) : (
-                    <>
-                      <Form.Select
-                        value={selectedStationId}
-                        onChange={(e) =>
-                          setSelectedStationId(e.target.value)
-                        }
-                      >
-                        <option value="">Select a signing station...</option>
-
-                        {availableStations.map((station) => (
-                          <option key={station.id} value={station.id}>
-                            {station.name}
-                          </option>
-                        ))}
-                      </Form.Select>
-
-                      <Form.Text className="text-muted">
-                        The selected iPad will receive this rental contract.
-                        The customer will review and sign it there.
-                      </Form.Text>
-                    </>
-                  )}
-                </Form.Group>
-
-                <Alert variant="light" className="border mt-4 mb-0">
-                  <div className="fw-semibold mb-1">
-                    What happens next?
-                  </div>
-                  <ol className="small mb-0 ps-3">
-                    <li>The contract is sent to the selected iPad.</li>
-                    <li>The customer reviews the contract.</li>
-                    <li>The customer signs on the iPad.</li>
-                    <li>The rental becomes active after successful signing.</li>
-                  </ol>
-                </Alert>
-
-                <div className="d-flex flex-wrap justify-content-between gap-2 mt-4">
-                  <Button
-                    variant="outline-secondary"
-                    onClick={() => {
-                      setError('');
-                      setSuccess('');
-                      setRental(null);
-                      setStep('details');
-                    }}
-                  >
-                    Back
-                  </Button>
-
-                  <Button
-                    variant="primary"
                     onClick={handleSendToStation}
                     disabled={
-                      !selectedStationId ||
-                      availableStations.length === 0 ||
+                      !canSendContract ||
+                      loading ||
                       sending
                     }
                   >
                     {sending ? (
                       <>
                         <Spinner size="sm" className="me-2" />
-                        Sending...
+                        Creating Rental & Sending...
                       </>
                     ) : (
                       <>
-                        <FaPaperPlane className="me-2" />
+                        <FaFileSignature className="me-2" />
                         Send Contract to iPad
                       </>
                     )}
                   </Button>
                 </div>
-
-                <div className="text-muted small mt-3">
-                  If you leave this screen without sending the contract,
-                  the rental will remain pending signature and its traps
-                  will remain reserved.
-                </div>
               </>
             )}
 
-            {/* ================================== */}
-            {/* STEP 3: SENT */}
-            {/* ================================== */}
-
-            {step === 'sending' && (
+            {/* SUCCESS SCREEN */}
+            {sent && (
               <div className="text-center py-5">
                 <FaCheckCircle
                   size={56}
@@ -871,8 +876,9 @@ const NewCatTrapRentalModal = ({
                 <h4 className="fw-bold">Contract Sent</h4>
 
                 <p className="text-muted mb-0">
-                  The rental contract has been sent to the signing station.
-                  The rental will become active after the customer signs.
+                  The rental has been created and the contract is queued
+                  for the signing station. The rental will become active
+                  after the customer signs.
                 </p>
               </div>
             )}
@@ -880,17 +886,15 @@ const NewCatTrapRentalModal = ({
         )}
       </Modal.Body>
 
-      {step === 'details' && !loading && (
-        <Modal.Footer>
-          <Button
-            variant="secondary"
-            onClick={handleClose}
-            disabled={saving}
-          >
-            Close
-          </Button>
-        </Modal.Footer>
-      )}
+      <Modal.Footer>
+        <Button
+          variant="secondary"
+          onClick={handleClose}
+          disabled={sending}
+        >
+          {sent ? 'Done' : 'Close'}
+        </Button>
+      </Modal.Footer>
     </Modal>
   );
 };
