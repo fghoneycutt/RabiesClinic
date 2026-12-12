@@ -93,6 +93,10 @@ const formatDate = (value: string | null) => {
 // ==========================================
 
 const SigningSessions = () => {
+
+  useEffect(() => {
+    document.title = 'Signing Stations';
+  }, []);
   const [stations, setStations] = useState<SigningStation[]>([]);
   const [sessions, setSessions] = useState<SigningSession[]>([]);
 
@@ -364,7 +368,7 @@ const SigningSessions = () => {
         <div>
           <h2 className="mb-1">
             <FaFileSignature className="me-2" />
-            Signing Sessions
+            Signing Stations
           </h2>
           <p className="text-muted mb-0">
             Manage signing stations and customer documents.
@@ -649,7 +653,6 @@ const SigningSessions = () => {
             <Form.Control
               value={stationName}
               onChange={event => setStationName(event.target.value)}
-              placeholder="e.g. Front Desk iPad"
               maxLength={100}
             />
             <Form.Text className="text-muted">

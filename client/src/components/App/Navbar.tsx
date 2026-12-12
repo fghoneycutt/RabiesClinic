@@ -200,6 +200,20 @@ export default function AppNavbar() {
                   </Nav.Link>
                 )}
 
+                {/* Signing Sessions */}
+                {isOrganizationAdmin && (
+                  <Nav.Link
+                    as={Link}
+                    to="/signing-sessions"
+                    className={`shelter-nav-link ${
+                      isActive('/signing-sessions') ? 'active' : ''
+                    }`}
+                  >
+                    <i className="bi bi-pen me-2" />
+                    Signing Stations
+                  </Nav.Link>
+                )}
+
                 {/* Platform administration */}
                 {isPlatformAdmin && (
                   <Nav.Link
