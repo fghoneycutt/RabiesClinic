@@ -1,5 +1,5 @@
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import axios from 'axios';
 import {
   Alert,
@@ -77,6 +77,8 @@ const stationApi = axios.create({
 const STATION_TOKEN_KEY = 'shelterhelper_signing_station_token';
 const STATION_IDENTITY_KEY = 'shelterhelper_signing_station_identity';
 
+const POLLING_INTERVAL = 3000;
+
 const customerApi = (token: string) =>
   axios.create({
     baseURL: `${API_URL}/api`,
@@ -131,6 +133,9 @@ const SigningStation = () => {
   const [screen, setScreen] = useState<
     'pairing' | 'waiting' | 'signing' | 'complete'
   >('waiting');
+
+  // Prevent multiple polling requests from running simultaneously.
+  const checkingForSession = useRef(false);
 
   const currentDocument =
     activeSession?.documents[currentDocumentIndex];
@@ -324,48 +329,64 @@ const SigningStation = () => {
   // CLAIM NEXT SESSION
   // ==========================================
 
-  const checkForSession = async () => {
-    if (!stationToken) return;
+  const checkForSession = useCallback(
+    async (showLoading = false) => {
+      if (!stationToken || checkingForSession.current) return;
 
-    try {
-      setLoading(true);
-      setError('');
-      setSuccess('');
+      // Only check while the station is waiting.
+      if (screen !== 'waiting') return;
 
-      const response = await stationApiWithToken(
-        stationToken
-      ).get('/signing-sessions/station/next');
+      checkingForSession.current = true;
 
-      if (!response.data.session) {
-        setActiveSession(null);
-        setScreen('waiting');
-        return;
+      try {
+        if (showLoading) {
+          setLoading(true);
+          setError('');
+          setSuccess('');
+        }
+
+        const response = await stationApiWithToken(
+          stationToken
+        ).get('/signing-sessions/station/next');
+
+        if (!response.data.session) {
+          setActiveSession(null);
+          setScreen('waiting');
+          return;
+        }
+
+        const sessionData: ActiveSigningSession = response.data;
+
+        await startCustomerSession(sessionData);
+
+        setActiveSession(sessionData);
+        setCurrentDocumentIndex(0);
+        setSignature(null);
+        setError('');
+        setSuccess('');
+        setScreen('signing');
+      } catch (err: any) {
+        if (err.response?.status === 404) {
+          setActiveSession(null);
+          setScreen('waiting');
+        } else if (err.response?.status !== 409) {
+          setError(
+            getErrorMessage(
+              err,
+              'Unable to retrieve a signing session.'
+            )
+          );
+        }
+      } finally {
+        checkingForSession.current = false;
+
+        if (showLoading) {
+          setLoading(false);
+        }
       }
-
-      const sessionData: ActiveSigningSession = response.data;
-
-      await startCustomerSession(sessionData);
-
-      setActiveSession(sessionData);
-      setCurrentDocumentIndex(0);
-      setSignature(null);
-      setScreen('signing');
-    } catch (err: any) {
-      if (err.response?.status === 404) {
-        setActiveSession(null);
-        setScreen('waiting');
-      } else {
-        setError(
-          getErrorMessage(
-            err,
-            'Unable to retrieve a signing session.'
-          )
-        );
-      }
-    } finally {
-      setLoading(false);
-    }
-  };
+    },
+    [stationToken, screen, startCustomerSession]
+  );
 
   // ==========================================
   // INITIALIZE STATION
@@ -407,6 +428,29 @@ const SigningStation = () => {
       cancelled = true;
     };
   }, [stationToken, verifyStation, recoverSession]);
+
+  // ==========================================
+  // AUTOMATIC SESSION POLLING
+  // ==========================================
+
+  useEffect(() => {
+    // Only poll when paired and waiting for a document.
+    if (!stationToken || screen !== 'waiting') {
+      return;
+    }
+
+    // Check immediately when entering the waiting screen.
+    checkForSession();
+
+    // Continue checking every 3 seconds.
+    const interval = window.setInterval(() => {
+      checkForSession();
+    }, POLLING_INTERVAL);
+
+    return () => {
+      window.clearInterval(interval);
+    };
+  }, [stationToken, screen, checkForSession]);
 
   // ==========================================
   // ADVANCE DOCUMENT
@@ -648,7 +692,7 @@ const SigningStation = () => {
 
               <p className="text-muted mb-4">
                 When a staff member sends a document to this iPad,
-                it will appear here.
+                it will appear here automatically.
               </p>
 
               {error && (
@@ -661,7 +705,7 @@ const SigningStation = () => {
 
               <Button
                 size="lg"
-                onClick={checkForSession}
+                onClick={() => checkForSession(true)}
                 disabled={loading}
               >
                 {loading ? (

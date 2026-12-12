@@ -1,4 +1,3 @@
-
 import { useEffect, useState } from 'react';
 import {
   Alert,
@@ -32,6 +31,8 @@ import {
 } from '../../api/catTrapRentals.api';
 
 import { api } from '../../api/api';
+import { useAuth } from '../../auth/AuthContext';
+import { buildCatTrapRentalPrintHtml } from './catTrapRentalPrint';
 
 // ==========================================
 // PROPS
@@ -101,15 +102,6 @@ const getStatus = (rental: CatTrapRental) => {
   return <Badge bg="primary">Active</Badge>;
 };
 
-const escapeHtml = (value: string) => {
-  return value
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#039;');
-};
-
 // ==========================================
 // COMPONENT
 // ==========================================
@@ -120,6 +112,8 @@ const ManageCatTrapRentalModal = ({
   onHide,
   onUpdated
 }: ManageCatTrapRentalModalProps) => {
+  const { selectedOrganization } = useAuth();
+
   const [stations, setStations] = useState<SigningStation[]>([]);
   const [loadingStations, setLoadingStations] = useState(false);
 
@@ -421,11 +415,6 @@ ${returnNotes.trim() ? `Return notes: ${returnNotes.trim()}` : ''}`;
           ? printData.rental.rental_signature_text
           : printData.rental.return_signature_text;
 
-      const signatureMethod =
-        contractType === 'rental'
-          ? printData.rental.rental_signature_method
-          : printData.rental.return_signature_method;
-
       if (!contract?.trim()) {
         printWindow.close();
         setError(
@@ -436,109 +425,24 @@ ${returnNotes.trim() ? `Return notes: ${returnNotes.trim()}` : ''}`;
 
       const title =
         contractType === 'rental'
-          ? `Cat Trap Rental Agreement #${rental.id}`
-          : `Cat Trap Return Agreement #${rental.id}`;
+          ? `Cat Trap Rental Contract`
+          : `Cat Trap Return Contract`;
 
-      let signatureMarkup = '';
 
-      if (signaturePath) {
-        signatureMarkup = `
-          <div class="signature">
-            <img src="${escapeHtml(signaturePath)}" alt="Customer signature" />
-          </div>
-        `;
-      } else if (signatureText) {
-        signatureMarkup = `
-          <div class="typed-signature">
-            ${escapeHtml(signatureText)}
-          </div>
-        `;
-      } else {
-        signatureMarkup = `
-          <p class="signature-missing">Signature image unavailable.</p>
-        `;
-      }
-
-      const html = `
-        <!DOCTYPE html>
-        <html>
-          <head>
-            <title>${escapeHtml(title)}</title>
-            <meta charset="UTF-8" />
-            <style>
-              body {
-                font-family: Arial, sans-serif;
-                color: #222;
-                margin: 0;
-                padding: 40px;
-                font-size: 12pt;
-              }
-
-              h1 {
-                font-size: 18pt;
-                margin-bottom: 24px;
-              }
-
-              .contract {
-                white-space: pre-wrap;
-                line-height: 1.5;
-                overflow-wrap: anywhere;
-              }
-
-              .signature-section {
-                margin-top: 40px;
-                page-break-inside: avoid;
-              }
-
-              .signature-section h2 {
-                font-size: 12pt;
-                margin-bottom: 12px;
-              }
-
-              .signature {
-                margin-top: 12px;
-              }
-
-              .signature img {
-                max-width: 300px;
-                max-height: 120px;
-                object-fit: contain;
-              }
-
-              .typed-signature {
-                font-family: cursive;
-                font-size: 24pt;
-                margin-top: 12px;
-              }
-
-              .signature-missing {
-                color: #777;
-                font-style: italic;
-              }
-
-              @media print {
-                body {
-                  padding: 0;
-                }
-              }
-            </style>
-          </head>
-          <body>
-            <h1>${escapeHtml(title)}</h1>
-
-            <div class="contract">${escapeHtml(contract)}</div>
-
-            <div class="signature-section">
-              <h2>Customer Signature</h2>
-              ${signatureMarkup}
-              <p>
-                Signature method:
-                ${escapeHtml(signatureMethod || 'Unavailable')}
-              </p>
-            </div>
-          </body>
-        </html>
-      `;
+      const html = buildCatTrapRentalPrintHtml({
+        title,
+        contract,
+        organization: selectedOrganization as {
+          name?: string | null;
+          physical_address?: string | null;
+          primary_contact_phone?: string | null;
+        } | null,
+        rentalDate: rental.rental_date,
+        expectedReturnDate: rental.expected_return_date,
+        renter: rental.renter_information,
+        signaturePath,
+        signatureText
+      });
 
       printWindow.document.open();
       printWindow.document.write(html);
@@ -803,7 +707,7 @@ ${returnNotes.trim() ? `Return notes: ${returnNotes.trim()}` : ''}`;
           <>
             <h5 className="fw-bold mb-3">
               <FaCalendarAlt className="me-2 text-muted" />
-              Extend Due Date
+              Edit Due Date
             </h5>
 
             <div className="border rounded p-3 mb-4">
