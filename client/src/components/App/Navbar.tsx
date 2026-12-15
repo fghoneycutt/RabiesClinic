@@ -200,20 +200,6 @@ export default function AppNavbar() {
                   </Nav.Link>
                 )}
 
-                {/* Signing Sessions */}
-                {isOrganizationAdmin && (
-                  <Nav.Link
-                    as={Link}
-                    to="/signing-sessions"
-                    className={`shelter-nav-link ${
-                      isActive('/signing-sessions') ? 'active' : ''
-                    }`}
-                  >
-                    <i className="bi bi-pen me-2" />
-                    Signing Stations
-                  </Nav.Link>
-                )}
-
                 {/* Platform administration */}
                 {isPlatformAdmin && (
                   <Nav.Link
@@ -237,14 +223,41 @@ export default function AppNavbar() {
                   </div>
                 )}
 
-                <Button
-                  variant="outline-light"
-                  className="navbar-logout"
-                  onClick={handleLogout}
-                >
-                  <i className="bi bi-box-arrow-right me-2" />
-                  Logout
-                </Button>
+                {/* User settings dropdown */}
+                <Nav>
+                  <NavDropdown
+                    align="end"
+                    id="user-settings-dropdown"
+                    className="user-settings-dropdown"
+                    title={
+                      <span className="d-inline-flex align-items-center">
+                        <i className="bi bi-gear-fill me-2" />
+                        {user.name || user.email}
+                      </span>
+                    }
+                  >
+                    {/* Signing Stations */}
+                    {isOrganizationAdmin && (
+                      <NavDropdown.Item
+                        as={Link}
+                        to="/signing-sessions"
+                        active={isActive('/signing-sessions')}
+                      >
+                        <i className="bi bi-pen me-2" />
+                        Signing Stations
+                      </NavDropdown.Item>
+                    )}
+
+                    {isOrganizationAdmin && <NavDropdown.Divider />}
+
+                    {/* Logout */}
+                    <NavDropdown.Item onClick={handleLogout}>
+                      <i className="bi bi-box-arrow-right me-2" />
+                      Logout
+                    </NavDropdown.Item>
+                  </NavDropdown>
+                </Nav>
+
               </div>
 
             </Navbar.Collapse>
