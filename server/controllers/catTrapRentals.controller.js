@@ -90,8 +90,8 @@ exports.generateContractPdf = async (req, res) => {
 
     // Load the document without waiting for networkidle0.
     await page.setContent(html, {
-      waitUntil: 'load',
-      timeout: 20000
+      waitUntil: 'domcontentloaded',
+      timeout: 15000
     });
 
     // Wait for fonts and images, but don't let slow
