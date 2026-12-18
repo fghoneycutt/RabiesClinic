@@ -13,6 +13,7 @@ import {
 
 import { api } from '../../../api/api';
 import type { ShelterPerson } from '../shelterOperations.types';
+import { useNavigate } from 'react-router-dom';
 
 const PAGE_SIZE = 100;
 
@@ -118,6 +119,7 @@ export default function ShelterPeopleTab() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [refreshKey, setRefreshKey] = useState(0);
+  const navigate = useNavigate();
 
   // Debounce search input.
   useEffect(() => {
@@ -138,8 +140,9 @@ export default function ShelterPeopleTab() {
         setLoading(true);
         setError('');
 
-        const response = await api.get('/owners', {
+        const response = await api.get('/shelter-operations/people', {
           params: {
+            module: 'shelter_operations',
             q: debouncedSearch || undefined,
             page,
             limit: PAGE_SIZE
@@ -332,8 +335,16 @@ export default function ShelterPeopleTab() {
                         {formatDate(person.updated_at || person.created_at)}
                       </td>
 
-                      <td className="fw-semibold">
-                        {getPersonName(person)}
+                      <td>
+                        <Button
+                          variant="link"
+                          className="p-0 fw-semibold text-decoration-none"
+                          onClick={() =>
+                            navigate(`/shelter-operations/people/${person.id}`)
+                          }
+                        >
+                          {getPersonName(person)}
+                        </Button>
                       </td>
 
                       <td>{getAddress(person)}</td>

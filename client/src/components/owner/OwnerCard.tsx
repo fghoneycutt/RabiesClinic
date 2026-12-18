@@ -329,7 +329,7 @@ export default function OwnerCard({
                   Address
                 </span>
 
-                {owner.address}
+                {owner.address}{', '}
 
                 {owner.secondary_address && (
                   <span className="d-block">

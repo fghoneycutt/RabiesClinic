@@ -272,6 +272,55 @@ exports.getOwnerById = async (req, res) => {
 };
 
 
+// -----------------------------
+// GET SHELTER OPERATIONS PERSON BY ID
+// Organization-wide; no clinic required.
+// -----------------------------
+exports.getShelterOperationsPersonById = async (req, res) => {
+  try {
+    const organizationId = req.organizationId;
+    const { id } = req.params;
+
+    if (!organizationId) {
+      return res.status(400).json({
+        success: false,
+        message: 'Organization context is required.'
+      });
+    }
+
+    const result = await pool.query(
+      `
+        SELECT *
+        FROM owners
+        WHERE id = $1
+          AND organization_id = $2
+        LIMIT 1
+      `,
+      [id, organizationId]
+    );
+
+    if (result.rows.length === 0) {
+      return res.status(404).json({
+        success: false,
+        message: 'Person not found.'
+      });
+    }
+
+    return res.json({
+      success: true,
+      owner: result.rows[0]
+    });
+
+  } catch (err) {
+    console.error('GET SHELTER OPERATIONS PERSON ERROR:', err);
+
+    return res.status(500).json({
+      success: false,
+      message: 'Unable to load person.'
+    });
+  }
+};
+
 
 // -----------------------------
 // SEARCH OWNERS + ANIMALS

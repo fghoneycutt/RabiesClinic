@@ -25,6 +25,7 @@ import DocumentTitle from './components/App/DocumentTitle';
 import { AuthProvider } from './auth/AuthContext';
 import ProtectedRoute from './auth/ProtectedRoute';
 import RoleProtectedRoute from './auth/RoleProtectedRoute';
+import ModuleProtectedRoute from './auth/ModuleProtectedRoute';
 
 // ==========================================
 // GENERAL PAGES
@@ -78,6 +79,7 @@ import PublicRescueApplication from './pages/Forms/PublicForms/PublicRescueAppli
 // ==========================================
 
 import ShelterOperationsHome from './pages/ShelterOperations/ShelterOperationsHome';
+import OwnerProfile from './pages/ShelterOperations/Owners/OwnerProfile';
 
 // ==========================================
 // CAT TRAP RENTALS
@@ -104,7 +106,6 @@ import SigningStation from './pages/SigningPages/SigningStation';
 // ==========================================
 
 import PlatformAdminPage from './pages/PlatformAdmin/PlatformAdminPage';
-
 
 // ==========================================
 // APP LAYOUT
@@ -290,9 +291,23 @@ function AppLayout() {
             {/* ---------------------------------- */}
 
             <Route
-              path="/shelter-operations"
-              element={<ShelterOperationsHome />}
-            />
+              element={
+                <ModuleProtectedRoute
+                  module="shelter_operations"
+                  moduleName="Shelter Operations"
+                />
+              }
+            >
+              <Route
+                path="/shelter-operations"
+                element={<ShelterOperationsHome />}
+              />
+
+               <Route
+                  path="/shelter-operations/people/:ownerId"
+                  element={<OwnerProfile />}
+                />
+            </Route>
 
 
             {/* ---------------------------------- */}

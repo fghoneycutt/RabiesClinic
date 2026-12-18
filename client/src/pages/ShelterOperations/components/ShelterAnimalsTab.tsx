@@ -159,8 +159,9 @@ export default function ShelterAnimalsTab() {
       setError('');
 
       try {
-        const response = await api.get('/animals', {
+        const response = await api.get('/shelter-operations/animals', {
           params: {
+            module: 'shelter_operations',
             page,
             limit: PAGE_SIZE,
             filter,

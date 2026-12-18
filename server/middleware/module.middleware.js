@@ -373,6 +373,55 @@ function requirePublicFormModuleFromSlug(req, res, next) {
 }
 
 // ==========================================
+// ANY MODULE ACCESS
+// Allows access when at least one listed
+// module is enabled for the active organization.
+// ==========================================
+
+function requireAnyModule(moduleKeys = []) {
+  return async (req, res, next) => {
+    if (!req.user) {
+      return res.status(401).json({
+        message: 'Unauthenticated'
+      });
+    }
+
+    if (!req.organizationId) {
+      return res.status(400).json({
+        message: 'Select an organization before accessing this resource.'
+      });
+    }
+
+    if (req.user.platform_role === 'platform_admin') {
+      return next();
+    }
+
+    try {
+      for (const moduleKey of moduleKeys) {
+        const enabled = await hasModuleAccess(
+          req.organizationId,
+          moduleKey
+        );
+
+        if (enabled) {
+          return next();
+        }
+      }
+
+      return res.status(403).json({
+        message: 'None of the required modules are enabled for your organization.'
+      });
+    } catch (err) {
+      console.error('Module access check error:', err);
+
+      return res.status(500).json({
+        message: 'Unable to verify module access.'
+      });
+    }
+  };
+}
+
+// ==========================================
 // EXPORTS
 // ==========================================
 
@@ -382,5 +431,6 @@ module.exports = {
   requireFormModuleFromFormId,
   requireFormModuleFromSubmissionId,
   requirePublicFormModuleFromSlug,
+  requireAnyModule,
   FORM_MODULES
 };

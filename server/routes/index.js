@@ -12,6 +12,7 @@ const adminRoutes = require('./admin.routes.js');
 const catTrapRentalsRoutes = require('./catTrapRentals.routes');
 const signingStationsRoutes = require('./signingStations.routes');
 const signingSessionsRoutes = require('./signingSessions.routes');
+const shelterOperationsRoutes = require('./shelterOperations.routes.js');
 
 module.exports = (app) => {
   app.use('/api/auth', authRoutes);
@@ -20,6 +21,7 @@ module.exports = (app) => {
 
   app.use('/api/owners', ownersRoutes);
   app.use('/api/animals', animalsRoutes);
+  app.use('/api/shelter-operations', shelterOperationsRoutes);
 
   app.use('/api/vaccinations', vaccinationsRoutes);
 

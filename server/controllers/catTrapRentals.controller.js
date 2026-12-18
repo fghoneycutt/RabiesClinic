@@ -3,6 +3,47 @@ const catTrapRentalsService = require('../services/catTrapRentals.service');
 const puppeteer = require('puppeteer');
 
 // ==========================================
+// PDF BROWSER MANAGEMENT
+// ==========================================
+
+// Reuse one Chrome process instead of launching
+// and closing Chrome for every PDF request.
+
+let pdfBrowser = null;
+let pdfBrowserPromise = null;
+
+const getPdfBrowser = async () => {
+  if (pdfBrowser && pdfBrowser.connected) {
+    return pdfBrowser;
+  }
+
+  if (pdfBrowserPromise) {
+    return pdfBrowserPromise;
+  }
+
+  pdfBrowserPromise = puppeteer.launch({
+    headless: true,
+    args: [
+      '--no-sandbox',
+      '--disable-setuid-sandbox',
+      '--disable-dev-shm-usage'
+    ]
+  });
+
+  try {
+    pdfBrowser = await pdfBrowserPromise;
+
+    pdfBrowser.on('disconnected', () => {
+      pdfBrowser = null;
+    });
+
+    return pdfBrowser;
+  } finally {
+    pdfBrowserPromise = null;
+  }
+};
+
+// ==========================================
 // HELPERS
 // ==========================================
 
@@ -38,45 +79,54 @@ exports.generateContractPdf = async (req, res) => {
     });
   }
 
-  let browser;
+  let page;
 
   try {
-    browser = await puppeteer.launch({
-      headless: true,
-      args: [
-        '--no-sandbox',
-        '--disable-setuid-sandbox',
-        '--disable-dev-shm-usage'
-      ]
-    });
+    const browser = await getPdfBrowser();
 
-    const page = await browser.newPage();
+    page = await browser.newPage();
 
+    page.setDefaultNavigationTimeout(20000);
+
+    // Load the document without waiting for networkidle0.
     await page.setContent(html, {
-      waitUntil: 'networkidle0',
-      timeout: 30000
+      waitUntil: 'load',
+      timeout: 20000
     });
 
-    // Wait for fonts and images to finish loading.
+    // Wait for fonts and images, but don't let slow
+    // external resources hold up PDF generation indefinitely.
     await page.evaluate(async () => {
-      if (document.fonts?.ready) {
-        await document.fonts.ready;
-      }
+      const waitForFonts = async () => {
+        if (document.fonts?.ready) {
+          await document.fonts.ready;
+        }
+      };
 
-      const images = Array.from(document.images);
+      const waitForImages = async () => {
+        const images = Array.from(document.images);
 
-      await Promise.all(
-        images.map((image) => {
-          if (image.complete) {
-            return Promise.resolve();
-          }
+        await Promise.all(
+          images.map((image) => {
+            if (image.complete) {
+              return Promise.resolve();
+            }
 
-          return new Promise((resolve) => {
-            image.onload = resolve;
-            image.onerror = resolve;
-          });
-        })
-      );
+            return new Promise((resolve) => {
+              image.onload = resolve;
+              image.onerror = resolve;
+            });
+          })
+        );
+      };
+
+      await Promise.race([
+        Promise.all([
+          waitForFonts(),
+          waitForImages()
+        ]),
+        new Promise((resolve) => setTimeout(resolve, 8000))
+      ]);
     });
 
     const pdf = await page.pdf({
@@ -108,9 +158,9 @@ exports.generateContractPdf = async (req, res) => {
     });
 
   } finally {
-    if (browser) {
-      await browser.close().catch((error) => {
-        console.error('Unable to close PDF browser:', error);
+    if (page) {
+      await page.close().catch((error) => {
+        console.error('Unable to close PDF page:', error);
       });
     }
   }
