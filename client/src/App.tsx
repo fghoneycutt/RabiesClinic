@@ -82,6 +82,15 @@ import ShelterOperationsHome from './pages/ShelterOperations/ShelterOperationsHo
 import OwnerProfile from './pages/ShelterOperations/Owners/OwnerProfile';
 
 // ==========================================
+// ANIMAL CONTROL REPORTS
+// ==========================================
+
+import AnimalControlReportsHome from './pages/AnimalControlReports/AnimalControlReportsHome';
+import BiteReport from './pages/AnimalControlReports/BiteReports/BiteReport';
+import NewBiteReport from './pages/AnimalControlReports/BiteReports/NewBiteReport';
+import ReviewBiteReport from './pages/AnimalControlReports/BiteReports/ReviewBiteReport';
+
+// ==========================================
 // CAT TRAP RENTALS
 // ==========================================
 
@@ -307,6 +316,36 @@ function AppLayout() {
                   path="/shelter-operations/people/:ownerId"
                   element={<OwnerProfile />}
                 />
+            </Route>
+
+            {/* ---------------------------------- */}
+            {/* ANIMAL CONTROL REPORTS */}
+            {/* ---------------------------------- */}
+
+            <Route
+              element={
+                <ModuleProtectedRoute
+                  module="animal_control_reports"
+                  moduleName="Animal Control Reports"
+                />
+              }
+            >
+              <Route
+                path="/animal-control-reports"
+                element={<AnimalControlReportsHome />}
+              />
+              <Route
+                path="/animal-control-reports/bite-reports"
+                element={<BiteReport />}
+              />
+              <Route
+                path="/bite-report-submissions/new"
+                element={<NewBiteReport />}
+              />
+              <Route
+                path="/bite-report-submissions/:id"
+                element={<ReviewBiteReport />}
+              />
             </Route>
 
 

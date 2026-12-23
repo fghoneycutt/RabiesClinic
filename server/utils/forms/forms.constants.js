@@ -1,11 +1,11 @@
-
 const FORM_MODULES = {
   surrender: 'surrender_forms',
   rescue: 'rescue_applications',
   foster: 'foster_forms',
   volunteer: 'volunteer_forms',
   adoption: 'adoption_forms',
-  general: 'general_forms'
+  general: 'general_forms',
+  animal_control_report: 'animal_control_reports'
 };
 
 const ALLOWED_FORM_TYPES = Object.keys(FORM_MODULES);

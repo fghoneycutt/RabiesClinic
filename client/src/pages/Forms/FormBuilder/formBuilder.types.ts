@@ -1,3 +1,4 @@
+import type { BiteReportField } from './biteReportFields';
 
 export type QuestionType =
   | 'short_text'
@@ -11,8 +12,15 @@ export type QuestionType =
   | 'file_upload'
   | 'content'
   | 'owner_information'
+  | 'owner_information_ac'
   | 'animal_information'
+  | 'animal_information_ac'
   | 'signature';
+export type PeopleInformationRole =
+  | 'owner'
+  | 'suspected_owner'
+  | 'victim'
+  | 'other';
 
 export type SubmissionField =
   | 'surrender_type'
@@ -21,7 +29,8 @@ export type SubmissionField =
   | 'owner_phone'
   | 'species'
   | 'animal_name'
-  | 'organization_name';
+  | 'organization_name'
+  | BiteReportField;
 
 export interface SubmissionMapping {
   questionId: string;
@@ -58,6 +67,9 @@ export interface Question {
   animalCountQuestionId?: string;
   fileAccept?: string;
   allowMultipleFiles?: boolean;
+
+  // Determines the role of a person in an internal report.
+  peopleRole?: PeopleInformationRole;
 
   // Legacy property retained so existing saved definitions
   // can be migrated without losing their Surrender Type mapping.

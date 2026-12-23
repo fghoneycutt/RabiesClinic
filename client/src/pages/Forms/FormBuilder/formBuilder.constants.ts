@@ -1,9 +1,10 @@
-
 import type {
   FormDefinition,
   QuestionType,
   SubmissionField,
 } from './formBuilder.types';
+
+import { BITE_REPORT_FIELDS, type BiteReportField } from './biteReportFields';
 
 export const emptyDefinition: FormDefinition = {
   schemaVersion: 1,
@@ -26,6 +27,8 @@ export const questionTypes: {
   { value: 'file_upload', label: 'File Upload / Attachment' },
   { value: 'content', label: 'Information / Text' },
   { value: 'owner_information', label: 'Owner Information' },
+  { value: 'owner_information_ac', label: 'Owner Information - AC' },
+  { value: 'animal_information_ac', label: 'Animal Information - AC' },
   { value: 'animal_information', label: 'Animal Information' },
   { value: 'signature', label: 'Signature' },
 ];
@@ -40,7 +43,10 @@ export const isChoiceType = (type: QuestionType) =>
   choiceTypes.includes(type);
 
 export const isSpecialBlock = (type: QuestionType) =>
-  type === 'owner_information' || type === 'animal_information';
+  type === 'owner_information' ||
+  type === 'owner_information_ac' ||
+  type === 'animal_information' ||
+  type === 'animal_information_ac';
 
 export const getDefaultOptions = (type: QuestionType): string[] => {
   if (type === 'yes_no') return ['Yes', 'No'];
@@ -102,6 +108,12 @@ export const submissionFields: SubmissionFieldDefinition[] = [
     description: 'The name of the rescue group or organization applying.',
     formTypes: ['rescue'],
   },
+  ...Object.entries(BITE_REPORT_FIELDS).map(([value, label]) => ({
+    value: value as BiteReportField,
+    label,
+    description: `Fills "${label}" on the bite report PDF.`,
+    formTypes: ['animal_control_report'],
+  })),
 ];
 
 // Fields exposed by the standard Owner Information block.

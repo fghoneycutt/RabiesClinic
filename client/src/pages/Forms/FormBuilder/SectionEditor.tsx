@@ -1,4 +1,3 @@
-
 import {
   Badge,
   Button,
@@ -33,6 +32,8 @@ import type {
 } from './formBuilder.types';
 
 interface SectionEditorProps {
+  formType: string;
+
   section: Section;
   sectionIndex: number;
   sectionCount: number;
@@ -118,6 +119,7 @@ interface SectionEditorProps {
 }
 
 export default function SectionEditor({
+  formType,
   section,
   sectionIndex,
   sectionCount,
@@ -284,7 +286,7 @@ export default function SectionEditor({
               onClick={onAddQuestion}
             >
               <FontAwesomeIcon icon={faPlus} className="me-1" />
-              Add Element
+              Add Question
             </Button>
           </div>
 
@@ -297,6 +299,7 @@ export default function SectionEditor({
           {section.questions.map((question, questionIndex) => (
             <QuestionEditor
               key={question.id}
+              formType={formType}
               question={question}
               sectionId={section.id}
               sectionIndex={sectionIndex}
@@ -353,7 +356,7 @@ export default function SectionEditor({
             onClick={onAddQuestion}
           >
             <FontAwesomeIcon icon={faPlus} className="me-1" />
-            Add Element to This Section
+            Add Question to This Section
           </Button>
         </Card.Body>
       )}

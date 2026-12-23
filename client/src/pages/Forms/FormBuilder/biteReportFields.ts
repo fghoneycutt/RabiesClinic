@@ -1,0 +1,30 @@
+// Standard bite report fields that a client can map to their own questions.
+export const BITE_REPORT_FIELDS = {
+  bite_victim: 'Victim (person block)',
+  bite_owner: 'Animal owner / suspect (person block)',
+  bite_animal: 'Biting animal (animal block)',
+  bite_incidentNumber: 'Incident number',
+  bite_dateBitten: 'Date bitten',
+  bite_parentName: 'Parent name (if minor)',
+  bite_biteLocation: 'Location of bite on body',
+  bite_skinBroken: 'Skin broken',
+  bite_bled: 'Bled',
+  bite_wound: 'Wound description',
+  bite_woundType: 'Puncture or laceration',
+  bite_hospital: 'Hospital / facility name',
+  bite_hospitalVisited: 'Was a hospital visited',
+  bite_incidentLocation: 'Incident location',
+  bite_details: 'Details of investigation',
+  bite_quarantineLocation: 'Quarantine location',
+  bite_quarantineDate: 'Quarantine start date',
+  bite_quarantineEnd: 'Quarantine end date',
+  bite_reportedBy: 'Bite reported by',
+  bite_reportedDate: 'Date reported',
+  bite_rabiesTest: 'Will be tested for rabies',
+  bite_healthDept: 'Sent to Health Department',
+  bite_results: 'Test results',
+  bite_officer: 'Animal control officer',
+  bite_todayDate: "Today's date",
+} as const;
+
+export type BiteReportField = keyof typeof BITE_REPORT_FIELDS;

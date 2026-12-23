@@ -18,6 +18,10 @@ const {
   requirePublicFormModuleFromSlug
 } = require('../middleware/module.middleware');
 
+const animalControlReportsController = require(
+  '../controllers/forms/animalControlReports.controller'
+);
+
 // ==========================================
 // FILE UPLOAD CONFIGURATION
 // ==========================================
@@ -227,6 +231,18 @@ router.post(
   requirePublicFormModuleFromSlug,
   handleUpload,
   formsController.submitForm
+);
+
+// ==========================================
+// ANIMAL CONTROL REPORT SUBMISSION
+// ==========================================
+
+router.post(
+  '/:id/animal-control-report/submit',
+  ...staffAccess,
+  requireFormModuleFromFormId,
+  handleUpload,
+  animalControlReportsController.submitAnimalControlReport
 );
 
 // ==========================================

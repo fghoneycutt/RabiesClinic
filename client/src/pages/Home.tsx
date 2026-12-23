@@ -41,6 +41,14 @@ const availableModules: ModuleDefinition[] = [
     icon: 'bi bi-shield-plus'
   },
   {
+    key: 'animal_control_reports',
+    title: 'Animal Control Reports',
+    description: 'Create and manage animal control reports, including bite reports, exposure reports, and dangerous dog investigations.',
+    path: '/animal-control-reports',
+    button: 'Open Animal Control Reports',
+    icon: 'bi bi-clipboard2-pulse'
+  },
+  {
     key: 'surrender_forms',
     title: 'Owner Surrender Applications',
     description: 'Create surrender forms and review submitted applications.',
@@ -67,11 +75,11 @@ const availableModules: ModuleDefinition[] = [
   },
   {
     key: 'cat_trap_rentals',
-    title: 'Cat Trap Rentals',
+    title: 'Trap Rentals',
     description:
       'Manage cat trap inventory, customer rentals, returns, and rental agreements.',
     path: '/cat-trap-rentals',
-    button: 'Open Cat Trap Rentals',
+    button: 'Open Trap Rentals',
     icon: 'bi bi-box-seam'
   }
 ];

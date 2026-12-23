@@ -1,9 +1,11 @@
 
 import { emptyDefinition } from './formBuilder.constants';
+import { BITE_REPORT_FIELDS } from './biteReportFields';
 
 import type {
   Condition,
   FormDefinition,
+  PeopleInformationRole,
   Question,
   SubmissionField,
   SubmissionMapping,
@@ -47,6 +49,7 @@ const submissionFields: SubmissionField[] = [
   'species',
   'animal_name',
   'organization_name',
+  ...(Object.keys(BITE_REPORT_FIELDS) as SubmissionField[]),
 ];
 
 function normalizeSubmissionField(
@@ -60,6 +63,26 @@ function normalizeSubmissionField(
   }
 
   return undefined;
+}
+
+function normalizePeopleRole(
+  value: unknown
+): PeopleInformationRole {
+  const validRoles: PeopleInformationRole[] = [
+    'owner',
+    'suspected_owner',
+    'victim',
+    'other',
+  ];
+
+  if (
+    typeof value === 'string' &&
+    validRoles.includes(value as PeopleInformationRole)
+  ) {
+    return value as PeopleInformationRole;
+  }
+
+  return 'owner';
 }
 
 function normalizeSubmissionMapping(
@@ -176,6 +199,10 @@ export function normalizeDefinition(value: any): FormDefinition {
                   '.pdf,.jpg,.jpeg,.png,.doc,.docx',
                 allowMultipleFiles:
                   question.allowMultipleFiles ?? true,
+
+                // Preserve the selected role for People Information blocks.
+                peopleRole: normalizePeopleRole(question.peopleRole),
+
                 submissionField,
               };
             })

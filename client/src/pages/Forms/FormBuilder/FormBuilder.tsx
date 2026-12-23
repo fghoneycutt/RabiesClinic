@@ -603,12 +603,19 @@ export default function FormBuilder() {
             sourceField,
           };
         });
+    } else if (question.type === 'owner_information_ac') {
+      possibleOptions = applicableFields.filter((field) =>
+        ['bite_victim', 'bite_owner'].includes(field.value)
+      );
+    } else if (question.type === 'animal_information_ac') {
+      possibleOptions = applicableFields.filter(
+        (field) => field.value === 'bite_animal'
+      );
     } else if (scalarQuestionTypes.includes(question.type)) {
-      possibleOptions = applicableFields.map((field) => ({
-        value: field.value,
-        label: field.label,
-        description: field.description,
-      }));
+      possibleOptions = applicableFields.filter(
+        (field) =>
+          !['bite_victim', 'bite_owner', 'bite_animal'].includes(field.value)
+      );
     }
 
     const currentMappings = definition.submissionMappings ?? {};
@@ -1182,6 +1189,7 @@ export default function FormBuilder() {
           ) : (
             definition.sections.map((section, sectionIndex) => (
               <SectionEditor
+                formType={formType}
                 key={section.id}
                 section={section}
                 sectionIndex={sectionIndex}

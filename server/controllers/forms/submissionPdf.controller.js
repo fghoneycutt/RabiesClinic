@@ -198,7 +198,7 @@ exports.generateCombinedSubmissionPdf = async (req, res) => {
 
     res.setHeader(
       'Content-Disposition',
-      `attachment; filename="${filename}"`
+      `inline; filename="${filename}"`
     );
 
     res.setHeader(

@@ -108,10 +108,49 @@ const getDisplaySlides = async (req, res) => {
       ORDER BY display_order ASC, created_at ASC
     `);
 
+    // Retrieve the actual files currently present in Storage.
+    // This checks file existence without downloading any images.
+    const existingImagePaths = new Set();
+
+    const pageSize = 1000;
+    let offset = 0;
+
+    while (true) {
+      const { data, error } = await supabase.storage
+        .from(BUCKET)
+        .list('', {
+          limit: pageSize,
+          offset
+        });
+
+      if (error) {
+        console.error('Supabase Storage listing error:', error);
+        throw error;
+      }
+
+      const files = data || [];
+
+      for (const file of files) {
+        existingImagePaths.add(file.name);
+      }
+
+      if (files.length < pageSize) {
+        break;
+      }
+
+      offset += pageSize;
+    }
+
+    // Only send slides whose images actually exist.
+    const validSlides = result.rows.filter(slide =>
+      slide.image_path &&
+      existingImagePaths.has(slide.image_path)
+    );
+
     res.set('Cache-Control', 'public, max-age=60');
 
     res.json({
-      slides: result.rows.map(formatSlide)
+      slides: validSlides.map(formatSlide)
     });
 
   } catch (error) {

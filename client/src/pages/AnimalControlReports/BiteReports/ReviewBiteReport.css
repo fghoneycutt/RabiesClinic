@@ -1,0 +1,366 @@
+/* =========================================================
+   ANIMAL CONTROL — BITE REPORT REVIEW & PDF
+   Styles are scoped to .review-document because html2pdf
+   captures that element without its parent container.
+   ========================================================= */
+
+.review-document {
+  background: #fff;
+  color: #202b36;
+  width: 100%;
+  margin: 0 auto;
+  padding: 22px 28px;
+  font-family: Arial, Helvetica, sans-serif;
+  font-size: 10.5pt;
+  line-height: 1.45;
+  box-sizing: border-box;
+}
+
+/* =========================================================
+   REPORT HEADER
+   ========================================================= */
+
+.review-document-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0 0 14px;
+  padding: 10px 0 12px;
+  border-bottom: 3px solid #243b53;
+  min-height: 0;
+}
+
+.review-document-header h1 {
+  margin: 0;
+  padding: 0;
+  color: #243b53;
+  font-size: 21pt;
+  font-weight: 800;
+  letter-spacing: 1.2px;
+  line-height: 1.15;
+  text-transform: uppercase;
+}
+
+.review-document-header::after {
+  content: "ANIMAL CONTROL";
+  color: #526579;
+  font-size: 9pt;
+  font-weight: 700;
+  letter-spacing: 1.5px;
+  align-self: flex-end;
+}
+
+/* =========================================================
+   REPORT SUMMARY
+   ========================================================= */
+
+.review-document .review-summary-card {
+  margin: 0 0 18px !important;
+  border: 1px solid #cbd5df;
+  border-left: 5px solid #243b53;
+  border-radius: 3px;
+  box-shadow: none !important;
+  page-break-inside: avoid;
+  break-inside: avoid;
+}
+
+.review-document .review-summary-card .card-body {
+  padding: 12px 16px;
+}
+
+.review-document .review-summary-item {
+  padding-top: 2px;
+  padding-bottom: 2px;
+}
+
+.review-document .review-field-label {
+  margin-bottom: 3px;
+  color: #526579;
+  font-size: 8pt;
+  font-weight: 700;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+}
+
+.review-document .review-field-value {
+  color: #202b36;
+  font-size: 10.5pt;
+  font-weight: 600;
+}
+
+/* =========================================================
+   REPORT SECTIONS
+   ========================================================= */
+
+.review-document .review-section-card {
+  margin: 0 0 16px !important;
+  border: 1px solid #cbd5df;
+  border-radius: 3px;
+  box-shadow: none !important;
+  overflow: visible;
+  break-inside: auto !important;
+  page-break-inside: auto !important;
+}
+
+.review-document .review-section-card .card-header {
+  display: block;
+  padding: 10px 14px;
+  background: #edf2f7;
+  border-bottom: 1px solid #cbd5df;
+  color: #243b53;
+}
+
+.review-document .review-section-number {
+  display: block;
+  margin-bottom: 2px;
+  color: #526579;
+  font-size: 8pt;
+  font-weight: 700;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+
+.review-document .review-section-card .card-header h2 {
+  margin: 0;
+  color: #243b53;
+  font-size: 13pt;
+  font-weight: 800;
+  line-height: 1.3;
+}
+
+.review-document .review-section-card .card-header p {
+  margin: 4px 0 0;
+  color: #526579;
+  font-size: 9pt;
+}
+
+.review-document .review-section-card .card-body {
+  padding: 14px 16px;
+}
+
+/* =========================================================
+   QUESTIONS & ANSWERS
+   ========================================================= */
+
+.review-document .review-question {
+  margin-bottom: 15px !important;
+  padding-bottom: 11px;
+  border-bottom: 1px solid #e2e8ee;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+.review-document .review-question:last-child {
+  margin-bottom: 0 !important;
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.review-document .review-question > label,
+.review-document .review-question .form-label {
+  display: block;
+  margin-bottom: 5px;
+  color: #334e68;
+  font-size: 9pt;
+  font-weight: 700;
+}
+
+.review-document .review-question h5 {
+  margin: 0 0 7px;
+  color: #243b53;
+  font-size: 11pt;
+  font-weight: 700;
+}
+
+.review-document .review-question p {
+  color: #526579;
+  font-size: 9pt;
+}
+
+/* =========================================================
+   FORM CONTROLS
+   ========================================================= */
+
+.review-document .form-control,
+.review-document .form-select {
+  min-height: 34px;
+  padding: 6px 9px;
+  border: 1px solid #cbd5df;
+  border-radius: 2px;
+  background-color: #fff;
+  color: #202b36;
+  font-size: 9.5pt;
+  box-shadow: none;
+}
+
+.review-document textarea.form-control {
+  min-height: 65px;
+  resize: vertical;
+}
+
+.review-document .form-check {
+  margin-bottom: 4px;
+}
+
+.review-document .form-check-label {
+  color: #334e68;
+  font-size: 9.5pt;
+}
+
+.review-document .form-check-input {
+  border-color: #829ab1;
+}
+
+/* =========================================================
+   CONTENT BLOCKS
+   ========================================================= */
+
+.review-document .review-question .text-muted {
+  color: #627d98 !important;
+}
+
+.review-document .review-question ul {
+  margin: 5px 0 0;
+  padding-left: 20px;
+}
+
+.review-document .review-question li {
+  margin-bottom: 4px;
+}
+
+.review-document .review-question a {
+  color: #245b87;
+  text-decoration: underline;
+}
+
+.review-document .review-question .alert {
+  margin: 6px 0 0;
+  border-radius: 2px;
+}
+
+/* =========================================================
+   PDF-SPECIFIC ADJUSTMENTS
+   ========================================================= */
+
+.review-document,
+.review-document * {
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+.review-document .review-summary-card,
+.review-document .review-question {
+  box-shadow: none !important;
+}
+
+/* =========================================================
+   SCREEN PRESENTATION
+   ========================================================= */
+
+@media screen {
+  .review-document {
+    max-width: 1050px;
+    border: 1px solid #d8e0e8;
+    border-radius: 4px;
+    box-shadow: 0 2px 8px rgba(25, 42, 62, 0.06);
+  }
+}
+
+/* =========================================================
+   COMPACT INCIDENT REPORT LAYOUT
+   ========================================================= */
+
+/* Reduce overall section spacing */
+.review-document .review-section-card {
+  margin-bottom: 10px !important;
+}
+
+.review-document .review-section-card .card-header {
+  padding: 6px 12px;
+}
+
+.review-document .review-section-card .card-body {
+  padding: 9px 12px;
+}
+
+/* Compact question blocks */
+.review-document .review-question {
+  margin-bottom: 3px !important;
+  padding-bottom: 3px;
+  border-bottom: none;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+/* Compact labels */
+.review-document .review-question > label,
+.review-document .review-question .form-label {
+  margin-bottom: 2px;
+  font-size: 8.5pt;
+}
+
+/* Compact input fields */
+.review-document .form-control,
+.review-document .form-select {
+  min-height: 27px;
+  padding: 3px 7px;
+  font-size: 9pt;
+}
+
+.review-document textarea.form-control {
+  min-height: 55px;
+}
+
+/* Inline radio and checkbox options */
+.review-document .review-question .form-check {
+  display: inline-flex;
+  align-items: center;
+  margin-right: 14px;
+  margin-bottom: 2px;
+  min-height: 20px;
+}
+
+.review-document .review-question .form-check-label {
+  font-size: 8.5pt;
+}
+
+.review-document .review-question .form-check-input {
+  margin-top: 0;
+  margin-right: 5px;
+}
+
+/* Compact descriptions */
+.review-document .review-question p,
+.review-document .review-question .form-text {
+  margin-bottom: 3px;
+  font-size: 8pt;
+}
+
+/* Compact summary */
+.review-document .review-summary-card {
+  margin-bottom: 10px !important;
+}
+
+.review-document .review-summary-card .card-body {
+  padding: 7px 12px;
+}
+
+/* Compact headings */
+.review-document .review-document-header {
+  margin-bottom: 9px;
+  padding: 5px 0 8px;
+}
+
+.review-document .review-document-header h1 {
+  font-size: 18pt;
+}
+
+/* Keep long responses readable */
+.review-document textarea.form-control {
+  line-height: 1.35;
+}
+
+/* Avoid unnecessary Bootstrap row spacing */
+.review-document .row {
+  --bs-gutter-y: 0.35rem;
+}

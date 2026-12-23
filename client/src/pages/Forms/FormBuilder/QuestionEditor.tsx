@@ -1,4 +1,3 @@
-
 import {
   Badge,
   Button,
@@ -31,6 +30,7 @@ import {
 
 import type {
   Condition,
+  PeopleInformationRole,
   Question,
   QuestionGroup,
   QuestionType,
@@ -47,6 +47,7 @@ export interface QuestionMappingOption {
 }
 
 interface QuestionEditorProps {
+  formType: string;
   question: Question;
   sectionId: string;
   sectionIndex: number;
@@ -88,6 +89,7 @@ interface QuestionEditorProps {
 }
 
 export default function QuestionEditor({
+  formType,
   question,
   sectionIndex,
   questionIndex,
@@ -111,6 +113,7 @@ export default function QuestionEditor({
   onDrop,
 }: QuestionEditorProps) {
   const isSpecial = isSpecialBlock(question.type);
+  const isAnimalControlReport = formType === 'animal_control_report';
 
   const getMapping = (field: SubmissionField) =>
     submissionMappings[field];
@@ -153,10 +156,14 @@ export default function QuestionEditor({
             <strong>
               {sectionIndex + 1}.{questionIndex + 1}{' '}
               {isSpecial
-                ? question.type === 'owner_information'
-                  ? 'Owner Information'
-                  : 'Animal Information'
-                : question.label || 'Untitled Question'}
+              ? question.type === 'owner_information'
+                ? 'People Information'
+                : question.type === 'owner_information_ac'
+                  ? 'Owner Information - AC'
+                  : question.type === 'animal_information_ac'
+                    ? 'Animal Information - AC'
+                    : 'Animal Information'
+              : question.label || 'Untitled Question'}
             </strong>
 
             {!isSpecial && question.required && (
@@ -260,16 +267,68 @@ export default function QuestionEditor({
             <div className="border rounded p-3 bg-light mb-3">
               <h6 className="mb-2">
                 <FontAwesomeIcon icon={faUser} className="me-2" />
-                Owner Information
+                People Information
               </h6>
 
-              <p className="text-muted small mb-2">
-                This element displays the standard owner information
-                form to the applicant.
+              <p className="text-muted small mb-3">
+                This element collects information about a person
+                involved in the submission. The person's information
+                is stored in the existing people (owners) table.
+              </p>
+
+              {isAnimalControlReport && (
+                <Form.Group className="mb-3">
+                  <Form.Label>
+                    <strong>Person's Role</strong>
+                  </Form.Label>
+
+                  <Form.Select
+                    value={question.peopleRole ?? 'owner'}
+                    onChange={(event) =>
+                      onUpdate({
+                        peopleRole: event.target.value as PeopleInformationRole,
+                      })
+                    }
+                  >
+                    <option value="owner">Animal Owner</option>
+                    <option value="suspected_owner">Suspected Owner</option>
+                    <option value="victim">Victim</option>
+                    <option value="other">Other Involved Person</option>
+                  </Form.Select>
+
+                  <Form.Text className="text-muted">
+                    Identifies this person's role in the Animal Control
+                    Report.
+                  </Form.Text>
+                </Form.Group>
+              )}
+
+              <ul className="small mb-0">
+                <li>First and last name</li>
+                <li>Email and phone number</li>
+                <li>Address and secondary address</li>
+                <li>City, county, state, and ZIP code</li>
+              </ul>
+            </div>
+          )}
+
+          {question.type === 'owner_information_ac' && (
+            <div className="border rounded p-3 bg-light mb-3">
+              <h6 className="mb-2">
+                <FontAwesomeIcon icon={faUser} className="me-2" />
+                Owner Information - AC
+              </h6>
+
+              <p className="text-muted small mb-3">
+                This element displays the Animal Control person information
+                form. All fields are optional, allowing officers to record
+                whatever information is available at the time of the report.
               </p>
 
               <ul className="small mb-0">
                 <li>First and last name</li>
+                <li>Date of birth</li>
+                <li>Gender and race</li>
                 <li>Email and phone number</li>
                 <li>Address and secondary address</li>
                 <li>City, county, state, and ZIP code</li>
@@ -365,6 +424,33 @@ export default function QuestionEditor({
               )}
             </div>
           )}
+
+          {question.type === 'animal_information_ac' && (
+          <div className="border rounded p-3 bg-light mb-3">
+            <h6 className="mb-2">
+              <FontAwesomeIcon icon={faPaw} className="me-2" />
+              Animal Information - AC
+            </h6>
+
+            <p className="text-muted small mb-3">
+              This element displays the Animal Control animal information
+              form. All fields are optional.
+            </p>
+
+            <ul className="small mb-0">
+              <li>Animal name and species</li>
+              <li>Sex and altered status</li>
+              <li>Primary and secondary breed</li>
+              <li>Age and approximate birthdate</li>
+              <li>Approximate weight</li>
+              <li>Primary and secondary color and pattern</li>
+              <li>Microchip number and issuer</li>
+              <li>Rabies tag number</li>
+              <li>Rabies expiration date</li>
+              <li>Veterinarian</li>
+            </ul>
+          </div>
+        )}
 
           {!isSpecial && (
             <>
@@ -523,18 +609,6 @@ export default function QuestionEditor({
                       checked={question.required}
                       onChange={(event) =>
                         onUpdate({ required: event.target.checked })
-                      }
-                    />
-                  </Col>
-
-                  <Col xs={12} md={6}>
-                    <Form.Check
-                      type="switch"
-                      id={`staff-only-${question.id}`}
-                      label="Staff Only (not shown to applicants)"
-                      checked={question.staffOnly}
-                      onChange={(event) =>
-                        onUpdate({ staffOnly: event.target.checked })
                       }
                     />
                   </Col>
